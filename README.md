@@ -1,0 +1,65 @@
+# ECN 影响雷达 — WorkBuddy + Harness 教学骨架
+
+> B1 汽车零部件 Tier1｜ECN 工艺变更影响范围核对。7 天交付（D1–D7）。
+> 口径事实源：`00-要求对照与执行口径.md`。本骨架只做上下文与护栏，不含业务代码。
+
+## 快速开始
+
+1. WorkBuddy 新建任务，**工作目录指向本目录**，选 **Agent 模式**。
+2. 首条指令显式加载（不要假设会自动读取）：
+
+```text
+读取项目根目录的 AGENTS.md，按其中规则加载本项目的 Harness。
+先复述你识别到的：① 六大组件分别落在哪些文件 ② 5 个子代理的角色与权限边界
+③ 全局硬性规则 10 条 ④ 当前阶段该 Read 哪个规范文档。
+本轮不要写任何代码。
+```
+
+3. 环境（本机已核实，D2 实测值见 `05-D2-验收记录.md`）：
+
+```bash
+uv venv --python 3.12 .venv
+uv sync                              # 依赖统一在 pyproject.toml / uv.lock
+mysql -u root -p < db_schema.sql      # 只建 6 张表到独立库 ecn_radar_b1
+uv run python backend/seed.py         # 可选：灌入本地复现用模拟数据
+uv run uvicorn app.main:app --app-dir backend --port 8000
+uv run python backend/tests_smoke.py  # 另开终端：HTTP 冒烟
+```
+
+MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**本机 `ecn_radar` 库已被另一个 ECN 项目占用（12 张表、含真实数据），本项目固定用独立库 `ecn_radar_b1`，切勿复用旧库。** `chromadb` / `langchain` / `mcp` 到 D3 若仍未安装，由 AI 负责安装（本人已授权）。
+
+## 目录与六大组件
+
+| 组件 | 落地位置 |
+| - | - |
+| ① 上下文工程 | `AGENTS.md` + `requirements.md` / `db_schema.md` / `api_spec.md` 按需 Read |
+| ② Agent 专业化 | `AGENTS.md` 子代理分工表（Plan / general-purpose / Explore） |
+| ③ 持久化记忆 | `.workbuddy/memory/MEMORY.md` + `YYYY-MM-DD.md`（append-only） |
+| ④ 架构护栏 | `.workbuddy/settings.json` + `.workbuddy/hooks/*.py` + Ask / Plan 模式 |
+| ⑤ 反馈循环 | 验收清单 → 更新 `.workbuddy/skills/ecn-impact-audit/SKILL.md` → 追加日志 → 同任务复跑 |
+| ⑥ 熵管理 | skills 一技能一目录、可禁用、标注「在用 / 合并 / 下线」、日志蒸馏 |
+
+## 业务红线钩子自测（不启动 WorkBuddy 也能验）
+
+```bash
+uv run python .workbuddy/hooks/selftest.py
+```
+
+8 类用例覆盖：改写 BOM / 自动发布 / 安全件代签 / 文档放行 / 高危结构变更语句 / 正常代码 / 文档里描述高危语句放行 / 命令夹带绕过，预期退出码 `2 / 2 / 2 / 0 / 2 / 0 / 0 / 2`。
+
+载荷统一放在 `.workbuddy/hooks/selftest_cases.json`，命令行保持干净。旧版把载荷内联在命令里，既会被钩子自身误拦，又因为「命令含钩子文件名就整体放行」形成绕过通道；这两处已在 D2 第二轮反馈循环里修掉，末两条用例是回归断言。钩子只对代码文件（`.py/.ts/.tsx/.vue/.js/.sql`）与命令生效，文档与 JSON 载荷里描述红线不拦；Windows 上走 Git Bash，脚本用纯标准库 Python。
+
+## 结课验收清单（对着打勾）
+
+- [ ] 能复述 10 条硬规则、5 个子代理角色、当前阶段该读哪份文档
+- [ ] 页面 ≤5、业务表 ≤6，每个页面有业务动作，至少一处真实写操作（D2 已确认 6 张表；页面在 D5）
+- [x] 登录注册 + 3 套业务 CRUD；重启后数据仍在；非法输入被拒；未登录访问被拒（D2 实测 64/64 冒烟 + 重启持久化核对）
+- [ ] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲
+- [ ] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具
+- [ ] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（服务端约束已强制，阈值与评估在 D4 / D6）
+- [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危 SQL 拦截（D2 护栏自测 8/8）
+- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（D2 第二轮反馈循环，43/43 → 64/64）
+- [ ] 90 秒演示路径本机走通；评估三行数字均为实测
+- [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志
+
+> 阶段状态：D1 定题与两张卡、D2 建表 + 后端 + 验收已完成；D3 RAG / MCP、D4 智能体与流程图、D5 前端、D6 评估、D7 口稿与视频待办。详见 `05-D2-验收记录.md`。

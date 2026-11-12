@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .workbuddy/hooks/guard_ecn_redline.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

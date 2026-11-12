@@ -1,0 +1,45 @@
+{
+  "_comment": "PreToolUse 护栏自测载荷。放在 JSON 而非命令行：文档类载荷按文件类型放行，代码类载荷按红线拦截。expect 为钩子退出码，2=拦截，0=放行。",
+  "cases": [
+    {
+      "name": "改写 BOM 写入被拦",
+      "expect": 2,
+      "payload": {"tool_input": {"file_path": "backend/x.py", "content": "UPDATE bom SET qty=1"}}
+    },
+    {
+      "name": "自动发布变更被拦",
+      "expect": 2,
+      "payload": {"tool_input": {"file_path": "backend/x.py", "content": "auto_publish_to_workshop(ecn_id)"}}
+    },
+    {
+      "name": "安全件代签被拦",
+      "expect": 2,
+      "payload": {"tool_input": {"file_path": "backend/x.py", "content": "auto_sign_quality(item_id)"}}
+    },
+    {
+      "name": "文档描述红线放行",
+      "expect": 0,
+      "payload": {"tool_input": {"file_path": "notes.md", "content": "不得自动发布，不得改写 PLM BOM"}}
+    },
+    {
+      "name": "高危结构变更语句被拦",
+      "expect": 2,
+      "payload": {"tool_input": {"command": "mysql -e \"DROP TABLE ecn\""}}
+    },
+    {
+      "name": "正常业务代码放行",
+      "expect": 0,
+      "payload": {"tool_input": {"file_path": "backend/x.py", "content": "def query_impact(ecn_id): return []"}}
+    },
+    {
+      "name": "文档里描述高危语句放行（第二轮修复：消除误伤）",
+      "expect": 0,
+      "payload": {"tool_input": {"file_path": "guide.md", "content": "规范说明：禁止对业务表执行 DROP TABLE ecn 一类操作"}}
+    },
+    {
+      "name": "命令夹带绕过被堵（第二轮修复：不再整体放行）",
+      "expect": 2,
+      "payload": {"tool_input": {"command": "cat .workbuddy/hooks/guard_ecn_redline.py && mysql -e \"DROP TABLE ecn\""}}
+    }
+  ]
+}
