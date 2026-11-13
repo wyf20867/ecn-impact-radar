@@ -26,7 +26,7 @@ uv run uvicorn app.main:app --app-dir backend --port 8000
 uv run python backend/tests_smoke.py  # 另开终端：HTTP 冒烟
 ```
 
-MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表移入 `ecn_radar_archive` 并双份备份，工作库只保留本项目 6 张表。D3 依赖已装齐：`chromadb 1.5.9` / `langchain 1.5.0` / `langchain-mcp-adapters` / `mcp`（FastMCP），实测见 `06-D3-验收记录.md`。
+MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表先移入归档库并双份备份，随后按本人拍板连同归档库、空库一并删除；工作库只保留本项目 6 张表。依赖已装齐：`chromadb 1.5.9` / `langchain 1.5.0` / `langchain-mcp-adapters` / `mcp`（FastMCP）/ `langchain-ollama 1.1.0`；本机 Ollama 有 `qwen3.5:2b` / `qwen3:1.7b` / `bge-m3:latest`。实测见 `06-D3-验收记录.md` 与 `07-D4-验收记录.md`。
 
 ## 目录与六大组件
 
@@ -54,12 +54,15 @@ uv run python .workbuddy/hooks/selftest.py
 - [ ] 能复述 10 条硬规则、5 个子代理角色、当前阶段该读哪份文档
 - [ ] 页面 ≤5、业务表 ≤6，每个页面有业务动作，至少一处真实写操作（D2 已确认 6 张表；页面在 D5）
 - [x] 登录注册 + 3 套业务 CRUD；重启后数据仍在；非法输入被拒；未登录访问被拒（D2 实测 64/64 冒烟 + 重启持久化核对）
-- [ ] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲
-- [x] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具（D3 实测：server 自测 15/15、client 5/5，5 个 tools 全注册，RAG 返回文件 + 页码）
-- [ ] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（服务端约束已强制，阈值与评估在 D4 / D6）
+- [x] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲（D4：5 张 SVG 共 43 节点 + `08-D4-智能体流程图节点说明.md`）
+- [x] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具（D4 复跑：server 自测 17/17、client 5/5，运行记录实测 `doc_search=7` / 业务库工具 9 次）
+- [x] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（D4 实测 12 条 confirmed 影响项依据全非空；未确认闸门停 draft；漏列与无依据均被拒）
 - [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危结构变更拦截（护栏自测 9/9，含 `RENAME TABLE`）
-- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（D2 第二轮反馈循环，43/43 → 64/64）
-- [ ] 90 秒演示路径本机走通；评估三行数字均为实测
-- [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志
+- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（已跑**五轮**反馈循环，最新两轮见 `07-D4-验收记录.md` 第 6 节）
+- [ ] 90 秒演示路径本机走通；评估三行数字均为实测（D6）
+- [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志（逐字稿与视频属 D7）
 
-> 阶段状态：D1 定题与两张卡、D2 建表 + 后端、**D3 Chroma / RAG / MCP server / LangChain client** 均已完成；D4 五个智能体与流程图、D5 前端、D6 评估、D7 口稿与视频待办。详见 `05-D2-验收记录.md`（含第 8 节库名变更）与 `06-D3-验收记录.md`。
+> 阶段状态：D1 定题与两张卡、D2 建表 + 后端、D3 Chroma / RAG / MCP server / LangChain client、**
+> D4 五个智能体 + 本地 Qwen + 人工确认闸门 + 安全件强拦截 + 5 张流程图** 均已完成；
+> D5 前端与 `/docs/search` 接入、D6 评估、D7 口稿与视频待办。
+> 详见 `05-D2-验收记录.md`、`06-D3-验收记录.md`、`07-D4-验收记录.md`、`08-D4-智能体流程图节点说明.md`。

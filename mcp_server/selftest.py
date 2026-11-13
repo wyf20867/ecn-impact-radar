@@ -73,6 +73,8 @@ def main() -> int:
                 "INSERT INTO sys_user (username, password_hash, role) VALUES "
                 "('SELFTEST-Q', '本地复现用模拟数据-占位哈希', 'QUALITY'), "
                 "('SELFTEST-E', '本地复现用模拟数据-占位哈希', 'ENGINEER'), "
+                "('SELFTEST-P', '本地复现用模拟数据-占位哈希', 'PURCHASE'), "
+                "('SELFTEST-W', '本地复现用模拟数据-占位哈希', 'WORKSHOP'), "
                 "('SELFTEST-A', '本地复现用模拟数据-占位哈希', 'ADMIN')"
             )
         )
@@ -185,7 +187,7 @@ def main() -> int:
             f"inserted={len(r4['data']['inserted'])}",
         )
 
-        # ---- 工具 4：signoff_submit（管理员代签被拒 / 安全件强制质量签 / append-only）----
+        # ---- 工具 4：signoff_submit（红线分层：工具层只拦代签 / 假签，安全件不排他）----
         r5 = server.signoff_submit(
             ord_id, "ADMIN", "SELFTEST-A", "管理员代签尝试", "确认", conn=conn
         )
@@ -198,17 +200,81 @@ def main() -> int:
         print(f"[调用 4/5] signoff_submit(角色不匹配) -> {brief(r6)}")
         check("管理员冒充质量签被拒", r6["code"] != 0, f"code={r6['code']}")
 
+        # 安全件非质量角色可正常会签：工具层不因安全件排他拒绝其它角色
         r7 = server.signoff_submit(
-            safe_id, "ENGINEER", "SELFTEST-E", "非质量签安全件", "确认", conn=conn
+            safe_id, "ENGINEER", "SELFTEST-E", "安全件工艺会签", "确认", conn=conn
         )
         print(f"[调用 4/5] signoff_submit(安全件非质量) -> {brief(r7)}")
-        check("安全件非质量角色被拒", r7["code"] != 0, f"code={r7['code']}")
+        check(
+            "安全件非质量角色可正常会签",
+            r7["code"] == 0
+            and r7["data"].get("safety_flag") == 1
+            and r7["data"].get("append_only") is True,
+            f"code={r7['code']} safety_flag={r7['data'].get('safety_flag')} "
+            f"append_only={r7['data'].get('append_only')}",
+        )
 
+        # 质量部本人签通过：必要条件仍在，由状态机层进入台账前兜底判定
         r8 = server.signoff_submit(
             safe_id, "QUALITY", "SELFTEST-Q", "质量部本人确认", "确认", conn=conn
         )
         print(f"[调用 4/5] signoff_submit(安全件质量本人) -> {brief(r8)}")
         check("安全件质量部本人签通过", r8["code"] == 0, f"id={r8['data'].get('id')}")
+
+        # 新增回归：安全件四方齐签可走通——四角色各追加一行 approved，行数各增 1
+        safe_before = int(
+            conn.execute(
+                text("SELECT COUNT(*) FROM signoff WHERE ecn_id = :e"),
+                {"e": safe_id},
+            ).scalar()
+        )
+        # 签字人用本自检已造的对应角色演示用户，用户名与 sys_user.role 严格匹配
+        four_signers: tuple[tuple[str, str], ...] = (
+            ("ENGINEER", "SELFTEST-E"),
+            ("QUALITY", "SELFTEST-Q"),
+            ("PURCHASE", "SELFTEST-P"),
+            ("WORKSHOP", "SELFTEST-W"),
+        )
+        four_ret: list[dict[str, Any]] = []
+        for sign_role, sign_user in four_signers:
+            four_ret.append(
+                server.signoff_submit(
+                    safe_id, sign_role, sign_user, f"安全件{sign_role}齐签", "确认", conn=conn
+                )
+            )
+        safe_after = int(
+            conn.execute(
+                text("SELECT COUNT(*) FROM signoff WHERE ecn_id = :e"),
+                {"e": safe_id},
+            ).scalar()
+        )
+        print(
+            f"[调用 4/5] signoff_submit(安全件四方齐签) -> "
+            f"codes={[r['code'] for r in four_ret]} rows {safe_before}->{safe_after}"
+        )
+        check(
+            "安全件四方齐签四次全部成功、signoff 行数各增 1",
+            all(r["code"] == 0 for r in four_ret) and safe_after - safe_before == 4,
+            f"codes={[r['code'] for r in four_ret]} rows {safe_before}->{safe_after}",
+        )
+        # append-only 下按 id 倒序取每方最新一条有效会签，断言均为 approved
+        latest_all_approved = True
+        for sign_role, _sign_user in four_signers:
+            latest_row = conn.execute(
+                text(
+                    "SELECT status FROM signoff WHERE ecn_id = :e AND role = :r "
+                    "ORDER BY id DESC LIMIT 1"
+                ),
+                {"e": safe_id, "r": sign_role},
+            ).first()
+            if latest_row is None or str(latest_row[0]) != "approved":
+                latest_all_approved = False
+                break
+        check(
+            "安全件四方最新一条有效会签均为 approved",
+            latest_all_approved,
+            f"roles={[r for r, _ in four_signers]}",
+        )
 
         before = int(
             conn.execute(

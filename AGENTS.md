@@ -40,7 +40,7 @@
 | 需求澄清 | `requirements.md` |
 | 数据库设计 | `db_schema.md`、`lint-sql-risk` 类技能 |
 | 接口 / 后端 | `api_spec.md` |
-| MCP 与 Agent | `api_spec.md` + `00-要求对照与执行口径.md` 第 4 节 |
+| MCP 与 Agent | `api_spec.md` + `00-要求对照与执行口径.md` 第 4 节；D4 起另看 `08-D4-智能体流程图节点说明.md` |
 | 前端页面 | `requirements.md`、`db_schema.md` |
 | 交付验收 | 本文件、`README.md` 验收清单、`.workbuddy/memory/MEMORY.md` |
 
@@ -52,6 +52,7 @@
 | 数据库设计 | `Plan` | 只读，只输出 SQL 草案，不落盘不执行 |
 | 后端 FastAPI + MCP server | `general-purpose` | 可写，仅 `backend/` 与 `mcp_server/` |
 | LangChain MCP client / 智能体 | `general-purpose` | 可写，仅 `agent/` |
+| 流程图 / 验收文档 / 记忆 | 主调度（当前会话） | 可写 `docs/`、根目录验收记录、`.workbuddy/memory/`；不写业务代码 |
 | 前端 Vue3 + TS | `general-purpose` | 可写，仅 `frontend/` |
 | 代码与红线校验 | `Explore` | 只读，只出问题清单，不改代码 |
 

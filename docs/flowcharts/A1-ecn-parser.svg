@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1016" width="1040" height="1016" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="1016" fill="#f7f9fc"/>
+<rect x="0" y="0" width="1040" height="88" fill="#ffffff"/>
+<rect x="0" y="0" width="1040" height="4" fill="#1e3a5f"/>
+<text x="48" y="46" font-size="25" font-weight="700" fill="#1f2937">A1 · ECN 要点解析</text>
+<text x="48" y="74" font-size="13" fill="#64748b">把一份变更通知变成结构化要点包，并创建 ECN 主记录（draft）</text>
+<rect x="856" y="28" width="136" height="32" rx="16" fill="#eef2f8" stroke="#d8e0ec"/>
+<text x="924" y="49" font-size="13" fill="#334155" text-anchor="middle">D4 · 智能体 1/5</text>
+<rect x="48" y="128" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 128 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="136" width="6" height="68" rx="3" fill="#2563eb"/>
+<circle cx="90" cy="170" r="19" fill="#2563eb"/>
+<text x="90" y="170" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">①</text>
+<text x="126" y="157" font-size="15" font-weight="700" fill="#1f2937">接收 ECN 变更通知原文</text>
+<text x="126" y="179" font-size="12" fill="#475569">工艺员录入变更文本，这是整条影响核对链的唯一入口</text>
+<rect x="768" y="128" width="224" height="84" rx="10" fill="#2563eb" fill-opacity="0.07" stroke="#2563eb" stroke-opacity="0.28"/>
+<text x="782" y="154" font-size="11" fill="#2563eb" font-weight="700">输入 / 交接</text>
+<text x="782" y="176" font-size="12" fill="#334155">入口 / 人工录入</text>
+<text x="782" y="196" font-size="11" fill="#64748b">不做任何自动发布</text>
+<line x1="398" y1="212" x2="398" y2="220" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,218 404,218 398,226" fill="#94a3b8"/>
+<rect x="48" y="228" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 228 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="236" width="6" height="68" rx="3" fill="#7c3aed"/>
+<circle cx="90" cy="270" r="19" fill="#7c3aed"/>
+<text x="90" y="270" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">②</text>
+<text x="126" y="257" font-size="15" font-weight="700" fill="#1f2937">本地 Qwen 抽取要点</text>
+<text x="126" y="279" font-size="12" fill="#475569">qwen3.5:2b 抽出 part_no / version / 变更摘要 / 检索关键词</text>
+<text x="126" y="296" font-size="12" fill="#475569">；只做解释，不做业务决策</text>
+<rect x="768" y="228" width="224" height="84" rx="10" fill="#7c3aed" fill-opacity="0.07" stroke="#7c3aed" stroke-opacity="0.28"/>
+<text x="782" y="254" font-size="11" fill="#7c3aed" font-weight="700">本地 Qwen（只解释不决策）</text>
+<text x="782" y="276" font-size="12" fill="#334155">ChatOllama + LCEL</text>
+<text x="782" y="296" font-size="11" fill="#64748b">LangChain 编排</text>
+<line x1="398" y1="312" x2="398" y2="320" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,318 404,318 398,326" fill="#94a3b8"/>
+<rect x="48" y="328" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 328 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="336" width="6" height="68" rx="3" fill="#ea580c"/>
+<circle cx="90" cy="370" r="19" fill="#ea580c"/>
+<text x="90" y="370" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">③</text>
+<text x="126" y="357" font-size="15" font-weight="700" fill="#1f2937">结构化校验与规则兜底</text>
+<text x="126" y="379" font-size="12" fill="#475569">零件号 / 版本 / 标题非空；模型超时或解析失败回退正则，标注 rule_fallback</text>
+<rect x="768" y="328" width="224" height="84" rx="10" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-opacity="0.28"/>
+<text x="782" y="354" font-size="11" fill="#ea580c" font-weight="700">确定性规则</text>
+<text x="782" y="376" font-size="12" fill="#334155">llm.py safe_json_invoke</text>
+<text x="782" y="396" font-size="11" fill="#64748b">模型不可用不阻断链路</text>
+<line x1="398" y1="412" x2="398" y2="420" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,418 404,418 398,426" fill="#94a3b8"/>
+<rect x="48" y="428" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 428 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="436" width="6" height="68" rx="3" fill="#0891b2"/>
+<circle cx="90" cy="470" r="19" fill="#0891b2"/>
+<text x="90" y="470" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">④</text>
+<text x="126" y="457" font-size="15" font-weight="700" fill="#1f2937">PLM 快照存在性校验</text>
+<text x="126" y="479" font-size="12" fill="#475569">调 MCP 业务库只读工具，确认零件号在只读导出快照中存在</text>
+<rect x="768" y="428" width="224" height="84" rx="10" fill="#0891b2" fill-opacity="0.07" stroke="#0891b2" stroke-opacity="0.28"/>
+<text x="782" y="454" font-size="11" fill="#0891b2" font-weight="700">MCP 工具</text>
+<text x="782" y="476" font-size="12" fill="#334155">bom_neighborhood_query</text>
+<text x="782" y="496" font-size="11" fill="#64748b">PLM 只读，绝不改写</text>
+<line x1="398" y1="512" x2="398" y2="520" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,518 404,518 398,526" fill="#94a3b8"/>
+<rect x="48" y="528" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 528 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="536" width="6" height="68" rx="3" fill="#ea580c"/>
+<circle cx="90" cy="570" r="19" fill="#ea580c"/>
+<text x="90" y="570" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑤</text>
+<text x="126" y="557" font-size="15" font-weight="700" fill="#1f2937">ecn_no 查重</text>
+<text x="126" y="579" font-size="12" fill="#475569">唯一键冲突转人工，不覆盖已有 ECN 记录</text>
+<rect x="768" y="528" width="224" height="84" rx="10" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-opacity="0.28"/>
+<text x="782" y="554" font-size="11" fill="#ea580c" font-weight="700">确定性规则</text>
+<text x="782" y="576" font-size="12" fill="#334155">ecn.ecn_no 唯一</text>
+<text x="782" y="596" font-size="11" fill="#64748b">防止重复建单</text>
+<line x1="398" y1="612" x2="398" y2="620" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,618 404,618 398,626" fill="#94a3b8"/>
+<rect x="48" y="628" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 628 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="636" width="6" height="68" rx="3" fill="#059669"/>
+<circle cx="90" cy="670" r="19" fill="#059669"/>
+<text x="90" y="670" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑥</text>
+<text x="126" y="657" font-size="15" font-weight="700" fill="#1f2937">创建 ECN 主记录</text>
+<text x="126" y="679" font-size="12" fill="#475569">写入 ecn.*，状态固定为 draft；safety_flag 由人工标注而非模型猜测</text>
+<rect x="768" y="628" width="224" height="84" rx="10" fill="#059669" fill-opacity="0.07" stroke="#059669" stroke-opacity="0.28"/>
+<text x="782" y="654" font-size="11" fill="#059669" font-weight="700">写操作落库</text>
+<text x="782" y="676" font-size="12" fill="#334155">ecn.status = draft</text>
+<text x="782" y="696" font-size="11" fill="#64748b">本智能体的写操作落点</text>
+<line x1="398" y1="712" x2="398" y2="720" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,718 404,718 398,726" fill="#94a3b8"/>
+<rect x="48" y="728" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 728 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="736" width="6" height="68" rx="3" fill="#2563eb"/>
+<circle cx="90" cy="770" r="19" fill="#2563eb"/>
+<text x="90" y="770" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑦</text>
+<text x="126" y="757" font-size="15" font-weight="700" fill="#1f2937">输出要点包</text>
+<text x="126" y="779" font-size="12" fill="#475569">把 ecn_id / part_no / version / keywords 交给 A2</text>
+<rect x="768" y="728" width="224" height="84" rx="10" fill="#2563eb" fill-opacity="0.07" stroke="#2563eb" stroke-opacity="0.28"/>
+<text x="782" y="754" font-size="11" fill="#2563eb" font-weight="700">输入 / 交接</text>
+<text x="782" y="776" font-size="12" fill="#334155">A1 → A2</text>
+<text x="782" y="796" font-size="11" fill="#64748b">结构化交接</text>
+<line x1="398" y1="812" x2="398" y2="820" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,818 404,818 398,826" fill="#94a3b8"/>
+<rect x="48" y="828" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 828 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="836" width="6" height="68" rx="3" fill="#64748b"/>
+<circle cx="90" cy="870" r="19" fill="#64748b"/>
+<text x="90" y="870" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑧</text>
+<text x="126" y="857" font-size="15" font-weight="700" fill="#1f2937">失败兜底</text>
+<text x="126" y="879" font-size="12" fill="#475569">查重冲突、抽取失败、零件号不存在分别转人工录入，样本进 badcase</text>
+<rect x="768" y="828" width="224" height="84" rx="10" fill="#64748b" fill-opacity="0.07" stroke="#64748b" stroke-opacity="0.28"/>
+<text x="782" y="854" font-size="11" fill="#64748b" font-weight="700">失败兜底</text>
+<text x="782" y="876" font-size="12" fill="#334155">人工 / badcase</text>
+<text x="782" y="896" font-size="11" fill="#64748b">工具连败两次停止重试</text>
+<rect x="48" y="944" width="944" height="44" rx="8" fill="#ffffff" stroke="#d8e0ec"/>
+<rect x="66" y="960" width="12" height="12" rx="3" fill="#2563eb"/>
+<text x="84" y="970" font-size="11" fill="#475569">输入 / 交接</text>
+<rect x="174" y="960" width="12" height="12" rx="3" fill="#7c3aed"/>
+<text x="192" y="970" font-size="11" fill="#475569">本地 Qwen（只解释不决策）</text>
+<rect x="378" y="960" width="12" height="12" rx="3" fill="#0891b2"/>
+<text x="396" y="970" font-size="11" fill="#475569">MCP 工具</text>
+<rect x="474" y="960" width="12" height="12" rx="3" fill="#ea580c"/>
+<text x="492" y="970" font-size="11" fill="#475569">确定性规则</text>
+<rect x="558" y="960" width="12" height="12" rx="3" fill="#059669"/>
+<text x="576" y="970" font-size="11" fill="#475569">写操作落库</text>
+<rect x="642" y="960" width="12" height="12" rx="3" fill="#dc2626"/>
+<text x="660" y="970" font-size="11" fill="#475569">人工确认点</text>
+<rect x="726" y="960" width="12" height="12" rx="3" fill="#64748b"/>
+<text x="744" y="970" font-size="11" fill="#475569">失败兜底</text>
+</svg>

@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 1116" width="1040" height="1116" font-family="Microsoft YaHei, PingFang SC, Noto Sans CJK SC, sans-serif">
+<rect width="1040" height="1116" fill="#f7f9fc"/>
+<rect x="0" y="0" width="1040" height="88" fill="#ffffff"/>
+<rect x="0" y="0" width="1040" height="4" fill="#1e3a5f"/>
+<text x="48" y="46" font-size="25" font-weight="700" fill="#1f2937">A4 · 影响清单合并</text>
+<text x="48" y="74" font-size="13" fill="#64748b">去重合并、写出影响项，并把人工确认闸门卡在提交会签之前</text>
+<rect x="856" y="28" width="136" height="32" rx="16" fill="#eef2f8" stroke="#d8e0ec"/>
+<text x="924" y="49" font-size="13" fill="#334155" text-anchor="middle">D4 · 智能体 4/5</text>
+<rect x="48" y="128" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 128 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="136" width="6" height="68" rx="3" fill="#2563eb"/>
+<circle cx="90" cy="170" r="19" fill="#2563eb"/>
+<text x="90" y="170" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">①</text>
+<text x="126" y="157" font-size="15" font-weight="700" fill="#1f2937">接收带依据候选集</text>
+<text x="126" y="179" font-size="12" fill="#475569">合并 A2 的候选与 A3 补齐的依据出处</text>
+<rect x="768" y="128" width="224" height="84" rx="10" fill="#2563eb" fill-opacity="0.07" stroke="#2563eb" stroke-opacity="0.28"/>
+<text x="782" y="154" font-size="11" fill="#2563eb" font-weight="700">输入 / 交接</text>
+<text x="782" y="176" font-size="12" fill="#334155">A3 → A4</text>
+<text x="782" y="196" font-size="11" fill="#64748b">清单唯一来源</text>
+<line x1="398" y1="212" x2="398" y2="220" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,218 404,218 398,226" fill="#94a3b8"/>
+<rect x="48" y="228" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 228 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="236" width="6" height="68" rx="3" fill="#ea580c"/>
+<circle cx="90" cy="270" r="19" fill="#ea580c"/>
+<text x="90" y="270" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">②</text>
+<text x="126" y="257" font-size="15" font-weight="700" fill="#1f2937">按 (ecn_id, object_ref) 去重</text>
+<text x="126" y="279" font-size="12" fill="#475569">同对象多来源只保留一条，依据取最全的那条</text>
+<rect x="768" y="228" width="224" height="84" rx="10" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-opacity="0.28"/>
+<text x="782" y="254" font-size="11" fill="#ea580c" font-weight="700">确定性规则</text>
+<text x="782" y="276" font-size="12" fill="#334155">联合唯一键</text>
+<text x="782" y="296" font-size="11" fill="#64748b">避免重复列</text>
+<line x1="398" y1="312" x2="398" y2="320" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,318 404,318 398,326" fill="#94a3b8"/>
+<rect x="48" y="328" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 328 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="336" width="6" height="68" rx="3" fill="#ea580c"/>
+<circle cx="90" cy="370" r="19" fill="#ea580c"/>
+<text x="90" y="370" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">③</text>
+<text x="126" y="357" font-size="15" font-weight="700" fill="#1f2937">必列类型校验</text>
+<text x="126" y="379" font-size="12" fill="#475569">BOM_NODE + WORK_INSTRUCTION 缺任一类即拒绝提交</text>
+<rect x="768" y="328" width="224" height="84" rx="10" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-opacity="0.28"/>
+<text x="782" y="354" font-size="11" fill="#ea580c" font-weight="700">确定性规则</text>
+<text x="782" y="376" font-size="12" fill="#334155">第 5 问 B</text>
+<text x="782" y="396" font-size="11" fill="#64748b">assert_submit_rules</text>
+<line x1="398" y1="412" x2="398" y2="420" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,418 404,418 398,426" fill="#94a3b8"/>
+<rect x="48" y="428" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 428 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="436" width="6" height="68" rx="3" fill="#0891b2"/>
+<circle cx="90" cy="470" r="19" fill="#0891b2"/>
+<text x="90" y="470" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">④</text>
+<text x="126" y="457" font-size="15" font-weight="700" fill="#1f2937">写影响项 draft</text>
+<text x="126" y="479" font-size="12" fill="#475569">MCP 写工具整批落库；任一缺依据则整批拒绝、零行落库</text>
+<rect x="768" y="428" width="224" height="84" rx="10" fill="#0891b2" fill-opacity="0.07" stroke="#0891b2" stroke-opacity="0.28"/>
+<text x="782" y="454" font-size="11" fill="#0891b2" font-weight="700">MCP 工具</text>
+<text x="782" y="476" font-size="12" fill="#334155">impact_item_write</text>
+<text x="782" y="496" font-size="11" fill="#64748b">status = draft</text>
+<line x1="398" y1="512" x2="398" y2="520" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,518 404,518 398,526" fill="#94a3b8"/>
+<rect x="48" y="528" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 528 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="536" width="6" height="68" rx="3" fill="#dc2626"/>
+<circle cx="90" cy="570" r="19" fill="#dc2626"/>
+<text x="90" y="570" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑤</text>
+<text x="126" y="557" font-size="15" font-weight="700" fill="#1f2937">人工确认闸门</text>
+<text x="126" y="579" font-size="12" fill="#475569">工艺员逐条增删改并勾选确认；默认拒绝，未确认一律停在 draft</text>
+<rect x="768" y="528" width="224" height="84" rx="10" fill="#dc2626" fill-opacity="0.07" stroke="#dc2626" stroke-opacity="0.28"/>
+<text x="782" y="554" font-size="11" fill="#dc2626" font-weight="700">人工确认点</text>
+<text x="782" y="576" font-size="12" fill="#334155">提交会签之前</text>
+<text x="782" y="596" font-size="11" fill="#64748b">题面红线：人工确认点</text>
+<line x1="398" y1="612" x2="398" y2="620" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,618 404,618 398,626" fill="#94a3b8"/>
+<rect x="48" y="628" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 628 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="636" width="6" height="68" rx="3" fill="#dc2626"/>
+<circle cx="90" cy="670" r="19" fill="#dc2626"/>
+<text x="90" y="670" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑥</text>
+<text x="126" y="657" font-size="15" font-weight="700" fill="#1f2937">输出待确认清单</text>
+<text x="126" y="679" font-size="12" fill="#475569">每条列出对象 / 依据文件+页码 / 来源，供人核对</text>
+<rect x="768" y="628" width="224" height="84" rx="10" fill="#dc2626" fill-opacity="0.07" stroke="#dc2626" stroke-opacity="0.28"/>
+<text x="782" y="654" font-size="11" fill="#dc2626" font-weight="700">人工确认点</text>
+<text x="782" y="676" font-size="12" fill="#334155">人可读清单</text>
+<text x="782" y="696" font-size="11" fill="#64748b">漏列不可接受</text>
+<line x1="398" y1="712" x2="398" y2="720" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,718 404,718 398,726" fill="#94a3b8"/>
+<rect x="48" y="728" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 728 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="736" width="6" height="68" rx="3" fill="#ea580c"/>
+<circle cx="90" cy="770" r="19" fill="#ea580c"/>
+<text x="90" y="770" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑦</text>
+<text x="126" y="757" font-size="15" font-weight="700" fill="#1f2937">规则校验并提交</text>
+<text x="126" y="779" font-size="12" fill="#475569">assert_submit_rules 逐条依据 + 必列类型，再 assert_trans</text>
+<text x="126" y="796" font-size="12" fill="#475569">ition</text>
+<rect x="768" y="728" width="224" height="84" rx="10" fill="#ea580c" fill-opacity="0.07" stroke="#ea580c" stroke-opacity="0.28"/>
+<text x="782" y="754" font-size="11" fill="#ea580c" font-weight="700">确定性规则</text>
+<text x="782" y="776" font-size="12" fill="#334155">复用后端 rules.py</text>
+<text x="782" y="796" font-size="11" fill="#64748b">不另造状态机</text>
+<line x1="398" y1="812" x2="398" y2="820" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,818 404,818 398,826" fill="#94a3b8"/>
+<rect x="48" y="828" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 828 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="836" width="6" height="68" rx="3" fill="#059669"/>
+<circle cx="90" cy="870" r="19" fill="#059669"/>
+<text x="90" y="870" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑧</text>
+<text x="126" y="857" font-size="15" font-weight="700" fill="#1f2937">推进 pending + 基线事件</text>
+<text x="126" y="879" font-size="12" fill="#475569">ecn.status draft→pending；change_log 记 action=提</text>
+<text x="126" y="896" font-size="12" fill="#475569">交会签</text>
+<rect x="768" y="828" width="224" height="84" rx="10" fill="#059669" fill-opacity="0.07" stroke="#059669" stroke-opacity="0.28"/>
+<text x="782" y="854" font-size="11" fill="#059669" font-weight="700">写操作落库</text>
+<text x="782" y="876" font-size="12" fill="#334155">第 11 问 A 取数点</text>
+<text x="782" y="896" font-size="11" fill="#64748b">纯编制时长基线</text>
+<line x1="398" y1="912" x2="398" y2="920" stroke="#94a3b8" stroke-width="2"/>
+<polygon points="392,918 404,918 398,926" fill="#94a3b8"/>
+<rect x="48" y="928" width="700" height="84" rx="10" fill="#ffffff" stroke="#d8e0ec" stroke-width="1"/>
+<path d="M 58 928 h 680 a 10 10 0 0 1 10 10 v 64 a 10 10 0 0 1 -10 10 h -680 a 10 10 0 0 1 -10 -10 v -64 a 10 10 0 0 1 10 -10 z" fill="none"/>
+<rect x="48" y="936" width="6" height="68" rx="3" fill="#64748b"/>
+<circle cx="90" cy="970" r="19" fill="#64748b"/>
+<text x="90" y="970" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle" dominant-baseline="central">⑨</text>
+<text x="126" y="957" font-size="15" font-weight="700" fill="#1f2937">失败兜底</text>
+<text x="126" y="979" font-size="12" fill="#475569">漏列 / 无依据 / 未确认一律停在 draft，绝不推进状态</text>
+<rect x="768" y="928" width="224" height="84" rx="10" fill="#64748b" fill-opacity="0.07" stroke="#64748b" stroke-opacity="0.28"/>
+<text x="782" y="954" font-size="11" fill="#64748b" font-weight="700">失败兜底</text>
+<text x="782" y="976" font-size="12" fill="#334155">停 draft</text>
+<text x="782" y="996" font-size="11" fill="#64748b">不许绕过闸门</text>
+<rect x="48" y="1044" width="944" height="44" rx="8" fill="#ffffff" stroke="#d8e0ec"/>
+<rect x="66" y="1060" width="12" height="12" rx="3" fill="#2563eb"/>
+<text x="84" y="1070" font-size="11" fill="#475569">输入 / 交接</text>
+<rect x="174" y="1060" width="12" height="12" rx="3" fill="#7c3aed"/>
+<text x="192" y="1070" font-size="11" fill="#475569">本地 Qwen（只解释不决策）</text>
+<rect x="378" y="1060" width="12" height="12" rx="3" fill="#0891b2"/>
+<text x="396" y="1070" font-size="11" fill="#475569">MCP 工具</text>
+<rect x="474" y="1060" width="12" height="12" rx="3" fill="#ea580c"/>
+<text x="492" y="1070" font-size="11" fill="#475569">确定性规则</text>
+<rect x="558" y="1060" width="12" height="12" rx="3" fill="#059669"/>
+<text x="576" y="1070" font-size="11" fill="#475569">写操作落库</text>
+<rect x="642" y="1060" width="12" height="12" rx="3" fill="#dc2626"/>
+<text x="660" y="1070" font-size="11" fill="#475569">人工确认点</text>
+<rect x="726" y="1060" width="12" height="12" rx="3" fill="#64748b"/>
+<text x="744" y="1070" font-size="11" fill="#475569">失败兜底</text>
+</svg>

@@ -35,14 +35,14 @@
 
 ## D2 已落地（2026-11-12，实测）
 
-- **业务库 `ecn_radar`（2026-11-13 改回原名）**：D2 曾临时用 `ecn_radar_b1` 避险；本人拍板清理旧项目后，用原子 `RENAME TABLE` 把旧库 12 张表移到 `ecn_radar_archive`（数据 3 ECN / 21 影响项原样保留），再把本项目 6 张表连同数据迁入 `ecn_radar`，全程可逆、无物理删除。备份：mysqldump 双份在 `D:/_ECN旧项目备份_20261113/db_dump/`，旧项目文件移入同目录 `workspace_old/`。连接串唯一来源仍为 `db_schema.sql` / `backend/app/config.py` / `backend/.env.example` 三处，均为 `ecn_radar`。空库 `ecn_radar_b1` 与归档库 `ecn_radar_archive` 仍在 MySQL 中，彻底销毁需本人手工执行不可逆删除。
+- **业务库 `ecn_radar`（2026-11-13 改回原名）**：D2 曾临时用 `ecn_radar_b1` 避险；本人拍板清理旧项目后，用原子 `RENAME TABLE` 把旧库 12 张表移到 `ecn_radar_archive`（数据 3 ECN / 21 影响项原样保留），再把本项目 6 张表连同数据迁入 `ecn_radar`，全程可逆、无物理删除。备份：mysqldump 双份在 `D:/_ECN旧项目备份_20261113/db_dump/`，旧项目文件移入同目录 `workspace_old/`。连接串唯一来源仍为 `db_schema.sql` / `backend/app/config.py` / `backend/.env.example` 三处，均为 `ecn_radar`。2026-11-13 本人再次拍板「你删就行」，归档库 `ecn_radar_archive` 与空库 `ecn_radar_b1` 已删除，`SHOW DATABASES` 中不再出现；`db_dump/` 双份备份保留可恢复，工作库只含本项目 6 张表。
 - 依赖用 `pyproject.toml` + `uv.lock`（`uv sync`），Python 3.12.14；`.gitignore` 忽略 `.venv` / `.env`，但 `uv.lock` 与 `.workbuddy/` 必须提交。
 - 6 张表已建成；后端登录注册 + 4 套 CRUD + 统一 `{code,msg,data}` + JWT 鉴权已跑通；D2 实测：HTTP 冒烟 64/64、护栏自测 8/8、规则级 3/3、seed 幂等、重启持久化、完整闭环到人工发布。详见 `05-D2-验收记录.md`。
 - **`signoff` 是 append-only 留痕表**：每次确认 / 驳回 INSERT 新行，不得 UPDATE 覆盖；`pending→signed` 必须四方各有最新一条 approved；存在 signoff / change_log 留痕的 ECN 禁止物理删除。
 - **依据出处唯一口径**：`evidence_file` + `evidence_page` 均非空（D1 第 1/6 问 A），BOM 行号仅补充定位；写操作限工艺员；管理员一律不得代会签。
 - **第 11 问 A 取数点**：编制时长 = `ecn.created_at` → `change_log` 中最早一条 `action=提交会签` 的 `created_at`，不含会签等待；D6 评估按此取数。
 - 1008（缺质量签）在正常 HTTP 闭环不可达，是防假签的第二道防线，由 `backend/tests_rules.py` 规则级验证；会签顺序为软校验，强约束留给 D4。
-- 反馈循环已跑两轮（首轮钩子正则漏检、第二轮 43/43 全绿仍查出 4 严重缺陷），结论「运行期绿灯 ≠ 口径正确」是视频讲解素材。
+- 反馈循环已跑**五轮**：① 钩子正则尾部词边界漏检 → ② 43/43 全绿仍查出 4 严重缺陷（运行期绿灯 ≠ 口径正确）→ ③ `RENAME TABLE` 未覆盖（没被拦 ≠ 合规）→ ④ 安全件排他实现导致业务链死锁（全绿 ≠ 覆盖业务变体）→ ⑤ 模型路径全被兜底吃掉（绿灯 ≠ 功能真跑起来）。完整实证在 `SKILL.md` 与 `07-D4-验收记录.md` 第 6 节，是视频讲解主线。
 - **旧实现线已清理（2026-11-13 本人拍板「删除」）**：`frontend/`（13263 文件）、`mcp/`、`deploy/`、`harness/`、`scripts/`、`data/`、`logs/`、`tests/`、`.tmp/`、两份 `B1-...` 文档、`uvicorn.log` 全部移出工作区，存于 `D:/_ECN旧项目备份_20261113/workspace_old/`（未物理删除，可恢复）。D3 起按 `api_spec.md` 从零实现前端与 MCP，不复用旧代码。
 
 ## D3 已落地（2026-11-13，实测）
@@ -53,6 +53,16 @@
 - 实测：server 自测 **15/15**、LangChain client **5/5**；`doc_search` 每条命中带 `file_name` + `page`；写操作事务回滚不污染业务库。详见 `06-D3-验收记录.md`。
 - **口径勿改**：BOM 行号不能当依据出处；BOM_NODE 候选 `evidence_ready=False`，须 A3 用 `doc_search` 补齐文件 + 页码后 A4 才能进待签清单。召回优先（漏列不可接受、误列可接受）。
 - 后端 `GET /docs/search` 仍是 D2 占位，工具链接入后端留 D4/D5；5 个智能体编排与流程图属 D4。
+
+## D4 已落地（2026-11-13，实测）
+
+- `agent/`：A1 ECN 要点解析 / A2 BOM 邻域 / A3 文档检索（RAG）/ A4 清单合并 / A5 会签台账，五个窄角色共用同一条 ECN 链、≤6 张表、同一批 MCP 工具；`orchestrator.py` 开一次 MCP session 串起全链；`runlog.py` 六段式 JSONL 运行记录在 `docs/agent_runs/`。
+- **本地大模型口径（勿改）**：Ollama `qwen3.5:2b`，`langchain-ollama` 接 `ChatOllama` + LCEL；模型**只做抽取与解释**，依据校验 / 必列类型 / 状态推进 / 安全件拦截 / 人工确认闸门 / 签字人校验全由确定性规则 + `backend/app/rules.py` 决定。关键字段（零件号 / 版本 / 单号）一律规则优先（模型实测会把 ECN 编号误当零件号）。`ChatOllama` 必须 `reasoning=False` + `num_predict=128`，否则 2B 模型 thinking 会 150s 不返回；超时 90s，回退原因须可见。`agent/llm_smoke.py` 是「真实模型路径」的独立证明命令，selftest 9c 在线时断言 `llm_mode=llm`。
+- **安全件口径（第 4 轮修正，勿改回去）**：「安全件必须质量部人工签」是进入 `logged` 的**必要条件，不是排他条件**。工具层只校验签字人真实 + 角色匹配 + ADMIN 拒绝 + append-only，不得因 `safety_flag=1` 拒绝工艺/采购/车间会签；硬校验落在 `assert_quality_sign_for_logged`。
+- **人工确认闸门**在 A4 提交会签之前，默认拒绝、未确认停 `draft`；发布仅显式 `publish` + 真实发布人触发，默认停 `logged`。
+- 5 张流程图：`docs/flowcharts/A1..A5-*.svg`（8/8/8/9/10 节点）+ `index.html` + `build_flowcharts.py`；节点作用与视频讲解顺序在 `08-D4-智能体流程图节点说明.md`。
+- 实测：模型 smoke PASS 3.7s；D4 端到端含 Qwen **19/19**、纯规则 **18/18**；MCP server **17/17**、LangChain client **5/5**、护栏 **9/9**、规则级 **3/3**、HTTP 冒烟 **64/64**。详见 `07-D4-验收记录.md`。
+- 已知项：2B 模型抽取质量有限、离线哈希向量无语义泛化，D6 与视频须如实说明；`impact_item.status` / `ecn.status` 状态推进用 SQLAlchemy 直连（MCP 无对应工具），数据写入仍走 MCP；后端 `GET /docs/search` 接入留 D5。
 
 ## 交付物
 

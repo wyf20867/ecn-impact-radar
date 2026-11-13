@@ -43,7 +43,9 @@
 | `signoff_submit` | 业务数据库 | `ecn_id, role, opinion` | 会签状态与留痕 | **写** |
 | `change_log_write` | 业务数据库 | `ecn_id, from_version, to_version` | 台账记录 | **写** |
 
-红线约束：`bom_neighborhood_query` 只读，不提供任何写 PLM 的 tool；不注册自动发布类 tool；`signoff_submit` 对 `safety_flag = 1` 的 ECN 必须由 `role = 质量` 的真实用户调用。
+红线约束：`bom_neighborhood_query` 只读，不提供任何写 PLM 的 tool；不注册自动发布类 tool；`signoff_submit` 的签字人必须在 `sys_user` 中真实存在、角色匹配、管理员不得代签，且每次会签 append-only 新增一行。
+
+> **安全件口径（D4 第 4 轮反馈循环修订）**：「安全件必须质量部人工签」是进入 `logged` 的**必要条件**，不是排他条件——工艺 / 采购 / 车间在安全件上仍按四方顺序正常会签，工具层不得因 `safety_flag = 1` 拒绝非质量角色。真正的硬校验落在 `backend/app/rules.py: assert_quality_sign_for_logged`：进入 `logged` 前，必须有 `role = 质量` 的最新一条有效会签为 `approved`，且 `approver` 是 `sys_user` 中真实的质量部本人。把必要条件实现成排他条件会导致安全件四方永远无法齐签、业务链死锁。
 
 ## 4　5 个智能体与工具映射
 

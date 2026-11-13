@@ -7,7 +7,8 @@
 红线在代码级保证：
 - PLM BOM 导出快照只读，工具里没有任何写该快照的路径；
 - 会签 append-only：每次确认 / 驳回只新增一行，绝不覆盖已有记录；
-- 安全件必须由质量部本人签，管理员一律拒绝，系统不代签；
+- 安全件进入台账前必须有质量部本人的有效批准（进入 logged 的必要条件，由状态机层
+  判定，工具层不因安全件排他拒绝其它角色）；管理员一律拒绝，系统不代签；
 - 依据出处唯一口径：evidence_file + evidence_page 均非空，BOM 行号仅补充定位；
 - 台账工具只登记 change_log，绝不改动 ecn 状态、不触发任何发布动作；
 - 全文无任何定时 / 后台 / 循环触发点，发布权始终在人。
@@ -417,6 +418,17 @@ def _signoff_submit(
     opinion: str,
     action: str,
 ) -> dict[str, Any]:
+    # 工具层红线分层（自然语言口径）：本函数只保证四件事——action 归一化、
+    # role 归一化、管理员一律拒绝、approver 在用户表真实存在且角色与入参匹配
+    # （管理员账号不可作为会签人），以及每次确认 / 驳回都 append-only 新增一行、
+    # 绝不覆盖。以上校验对所有 ECN 一致生效，不因安全件放宽、也不因安全件排他。
+    #
+    # 安全件「必须质量部人工签」是进入台账（logged）的必要条件，不是排他条件：
+    # 是否有质量部本人的有效批准，由状态机层在进入台账前的
+    # assert_quality_sign_for_logged 判定（见 backend/app/rules.py）。工具层不得据
+    # safety_flag 拒绝工艺 / 采购 / 车间等其它角色会签，否则四方永远无法齐签，
+    # 安全件业务链会死锁；safety_flag 仅作为信息字段回传，供调用方判断。
+
     # 1) action 归一化：确认 / 批准 → approved；驳回 → rejected
     act = str(action or "").strip().lower()
     if act in ("approve", "approved", "确认", "批准", "同意"):
@@ -468,7 +480,10 @@ def _signoff_submit(
             {"approver": approver, "sys_user_role": user_role, "role": norm_role},
         )
 
-    # 5) 安全件：必须由质量部本人签，系统不得代签
+    # 5) 仅读取 ECN 的 safety_flag 作为信息字段回传，供调用方判断（ECN 存在性前置校验）
+    # 红线分层：安全件「质量部本人有效批准」是进入台账的必要条件，由状态机层在
+    # 进入 logged 前的 assert_quality_sign_for_logged 判定；工具层在此不据 safety_flag
+    # 拒绝任何角色，避免工艺 / 采购 / 车间被排他拦住、四方无法齐签导致业务链死锁。
     ecn = conn.execute(
         text("SELECT id, safety_flag FROM ecn WHERE id = :e"), {"e": ecn_id}
     ).first()
@@ -477,12 +492,6 @@ def _signoff_submit(
             config.CODE_NOT_FOUND, f"ECN {ecn_id} 不存在", {"ecn_id": ecn_id}
         )
     safety_flag = int(ecn[1] or 0)
-    if safety_flag == 1 and norm_role != config.ROLE_QUALITY:
-        return config.err(
-            config.CODE_MISSING_QUALITY_SIGN,
-            "安全件必须由质量部本人签，其它角色不得代签",
-            {"ecn_id": ecn_id, "role": norm_role},
-        )
 
     # 6) append-only：每次确认 / 驳回只新增一行，绝不覆盖已有会签记录
     conn.execute(
@@ -603,7 +612,8 @@ def signoff_submit(
     action: str,
     conn: Connection | None = None,
 ) -> dict[str, Any]:
-    """会签提交：append-only 新增一行，安全件强制质量部本人签。"""
+    """会签提交：append-only 新增一行；校验签字人真实 / 角色匹配、拒绝管理员代签，
+    安全件质量签由状态机层进入台账前判定。"""
     return config.run_write(
         conn, lambda c: _signoff_submit(c, ecn_id, role, approver, opinion, action)
     )
@@ -658,7 +668,7 @@ def _tool_item(ecn_id: int, items: list[dict[str, Any]]) -> dict[str, Any]:
 
 @mcp.tool(
     name="signoff_submit",
-    description="写：会签确认/驳回，append-only 新增行；管理员不可代签，安全件须质量部本人签。",
+    description="写：会签确认/驳回，append-only 新增行；校验签字人真实与角色匹配，管理员不可代签；安全件的质量签由状态机层在进入台账前校验。",
 )
 def _tool_signoff(
     ecn_id: int, role: str, approver: str, opinion: str, action: str
