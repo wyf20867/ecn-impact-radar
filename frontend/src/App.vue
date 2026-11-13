@@ -108,7 +108,8 @@ const router = useRouter()
 const currentRole = computed(() => roleLabel(authState.user?.role ?? ''))
 
 // 分组导航（响应式）：
-// 业务操作对全员可见；「系统」分组仅管理员可见（用户管理）。
+// 业务操作对全员可见；「管理」分组仅管理员可见（用户管理）。
+// 注意：按项目红线（禁止升维成平台/系统/中台），侧栏分组不得命名为「系统/平台/中台」。
 // 原「账号 / 登录·注册」分组已移除——登录态下退出按钮已提供登出，登录页由登出后进入，无需常驻菜单项。
 interface NavItem { path: string; title: string; icon: typeof Document }
 interface NavGroup { title: string; items: NavItem[]; adminOnly?: boolean }
@@ -127,7 +128,7 @@ const navGroups = computed<NavGroup[]>(() => {
   ]
   if (isAdmin.value) {
     groups.push({
-      title: '系统',
+      title: '管理',
       adminOnly: true,
       items: [{ path: '/users', title: '用户管理', icon: UserFilled }],
     })
