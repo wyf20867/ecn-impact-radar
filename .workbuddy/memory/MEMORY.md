@@ -45,6 +45,15 @@
 - 反馈循环已跑两轮（首轮钩子正则漏检、第二轮 43/43 全绿仍查出 4 严重缺陷），结论「运行期绿灯 ≠ 口径正确」是视频讲解素材。
 - **旧实现线已清理（2026-11-13 本人拍板「删除」）**：`frontend/`（13263 文件）、`mcp/`、`deploy/`、`harness/`、`scripts/`、`data/`、`logs/`、`tests/`、`.tmp/`、两份 `B1-...` 文档、`uvicorn.log` 全部移出工作区，存于 `D:/_ECN旧项目备份_20261113/workspace_old/`（未物理删除，可恢复）。D3 起按 `api_spec.md` 从零实现前端与 MCP，不复用旧代码。
 
+## D3 已落地（2026-11-13，实测）
+
+- 依赖：`chromadb 1.5.9` / `langchain 1.5.0` / `langchain-mcp-adapters` / `mcp`（FastMCP）。
+- `mcp_server/`：独立 stdio MCP server，5 个 tools（`bom_neighborhood_query` / `doc_search` / `impact_item_write` / `signoff_submit` / `change_log_write`）；离线字符 bigram 哈希向量，**不下载任何模型**（工厂内网可复现，但只做字面匹配、无语义泛化）；11 份固定模拟文档按页切块入 Chroma + `doc_index`，chunk_id 幂等。
+- `agent/mcp_client.py`：LangChain `MultiServerMCPClient` + `load_mcp_tools`；新版适配器用 `client.session()`，不能把 client 本身当上下文管理器。
+- 实测：server 自测 **15/15**、LangChain client **5/5**；`doc_search` 每条命中带 `file_name` + `page`；写操作事务回滚不污染业务库。详见 `06-D3-验收记录.md`。
+- **口径勿改**：BOM 行号不能当依据出处；BOM_NODE 候选 `evidence_ready=False`，须 A3 用 `doc_search` 补齐文件 + 页码后 A4 才能进待签清单。召回优先（漏列不可接受、误列可接受）。
+- 后端 `GET /docs/search` 仍是 D2 占位，工具链接入后端留 D4/D5；5 个智能体编排与流程图属 D4。
+
 ## 交付物
 
 源码仓库 + harness md + 项目逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图。

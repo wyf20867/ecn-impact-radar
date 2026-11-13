@@ -51,6 +51,7 @@
 | 主调度 | 当前会话（Agent 模式） | 拆解、并行委派、汇总、写记忆；不直接写业务代码 |
 | 数据库设计 | `Plan` | 只读，只输出 SQL 草案，不落盘不执行 |
 | 后端 FastAPI + MCP server | `general-purpose` | 可写，仅 `backend/` 与 `mcp_server/` |
+| LangChain MCP client / 智能体 | `general-purpose` | 可写，仅 `agent/` |
 | 前端 Vue3 + TS | `general-purpose` | 可写，仅 `frontend/` |
 | 代码与红线校验 | `Explore` | 只读，只出问题清单，不改代码 |
 

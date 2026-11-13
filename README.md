@@ -26,7 +26,7 @@ uv run uvicorn app.main:app --app-dir backend --port 8000
 uv run python backend/tests_smoke.py  # 另开终端：HTTP 冒烟
 ```
 
-MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表移入 `ecn_radar_archive` 并双份备份，工作库只保留本项目 6 张表。`chromadb` / `langchain` / `mcp` 到 D3 若仍未安装，由 AI 负责安装（本人已授权）。
+MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表移入 `ecn_radar_archive` 并双份备份，工作库只保留本项目 6 张表。D3 依赖已装齐：`chromadb 1.5.9` / `langchain 1.5.0` / `langchain-mcp-adapters` / `mcp`（FastMCP），实测见 `06-D3-验收记录.md`。
 
 ## 目录与六大组件
 
@@ -55,11 +55,11 @@ uv run python .workbuddy/hooks/selftest.py
 - [ ] 页面 ≤5、业务表 ≤6，每个页面有业务动作，至少一处真实写操作（D2 已确认 6 张表；页面在 D5）
 - [x] 登录注册 + 3 套业务 CRUD；重启后数据仍在；非法输入被拒；未登录访问被拒（D2 实测 64/64 冒烟 + 重启持久化核对）
 - [ ] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲
-- [ ] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具
+- [x] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具（D3 实测：server 自测 15/15、client 5/5，5 个 tools 全注册，RAG 返回文件 + 页码）
 - [ ] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（服务端约束已强制，阈值与评估在 D4 / D6）
 - [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危结构变更拦截（护栏自测 9/9，含 `RENAME TABLE`）
 - [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（D2 第二轮反馈循环，43/43 → 64/64）
 - [ ] 90 秒演示路径本机走通；评估三行数字均为实测
 - [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志
 
-> 阶段状态：D1 定题与两张卡、D2 建表 + 后端 + 验收已完成；D3 RAG / MCP、D4 智能体与流程图、D5 前端、D6 评估、D7 口稿与视频待办。详见 `05-D2-验收记录.md`。
+> 阶段状态：D1 定题与两张卡、D2 建表 + 后端、**D3 Chroma / RAG / MCP server / LangChain client** 均已完成；D4 五个智能体与流程图、D5 前端、D6 评估、D7 口稿与视频待办。详见 `05-D2-验收记录.md`（含第 8 节库名变更）与 `06-D3-验收记录.md`。
