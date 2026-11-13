@@ -276,10 +276,46 @@ def main() -> int:
             else:
                 print("[SKIP] 未检测到 seed 管理员账号，跳过代签用例（可先运行 seed.py）")
 
-            # ---------- 11. 文档检索占位 ----------
-            r = client.get("/docs/search", headers=H, params={"q": "作业指导书"})
-            check("/docs/search 返回 D3 占位提示",
-                  code_of(r) == 0 and "D3" in str(data_of(r).get("placeholder", "")), r)
+            # ---------- 11. D5 文档检索：真实 MCP RAG + 依据回链预览 ----------
+            # 检索会拉起 MCP server 子进程，可能超过 TIMEOUT=10，单独用 40s 客户端
+            rag = httpx.Client(base_url=BASE_URL, timeout=40.0)
+            try:
+                r = rag.get("/docs/search", headers=H, params={
+                    "q": "作业指导书", "part_no": "DEMO-PART-001", "top_k": 3,
+                })
+                d = data_of(r)
+                items = d.get("items") if isinstance(d.get("items"), list) else []
+                check("/docs/search code=0 / enabled=True / source=mcp:doc_search",
+                      code_of(r) == 0 and d.get("enabled") is True
+                      and d.get("source") == "mcp:doc_search", r)
+                check("/docs/search 返回真实命中 items>0", len(items) > 0, r)
+                check("/docs/search 每条命中 file_name 与 page 均非空",
+                      len(items) > 0 and all(
+                          str(it.get("file_name", "")).strip()
+                          and str(it.get("page", "")).strip()
+                          for it in items), r)
+                # 用返回条目的实际 file_name / page 再调 preview，验证依据可点开
+                rp = rag.get("/docs/preview", headers=H, params={
+                    "file_name": items[0].get("file_name") if items else "",
+                    "page": items[0].get("page") if items else "",
+                })
+                dp = data_of(rp)
+                check("/docs/preview 返回 text 非空且 simulated=True",
+                      code_of(rp) == 0 and bool(str(dp.get("text", "")).strip())
+                      and dp.get("simulated") is True, rp)
+                # 未登录访问 /docs/preview -> 401
+                ru = rag.get("/docs/preview", params={
+                    "file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
+                })
+                check("未登录访问 /docs/preview -> 401", ru.status_code == 401, ru)
+                # 不存在的依据出处 -> 404
+                rn = rag.get("/docs/preview", headers=H, params={
+                    "file_name": "NOT-EXIST.pdf", "page": "P999",
+                })
+                check("不存在的依据出处 /docs/preview -> 404",
+                      rn.status_code == 404, rn)
+            finally:
+                rag.close()
 
             # ========== 12~18. 缺陷回归（S1/S2/S3/G1/G2/T3 + 完整闭环） ==========
 

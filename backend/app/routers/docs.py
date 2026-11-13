@@ -1,26 +1,131 @@
 # -*- coding: utf-8 -*-
-"""文档检索占位：D2 阶段不接 RAG，明确返回占位提示，不伪造检索结果。"""
+"""D5 文档检索：经 MCP 协议调用 doc_search（真实 RAG），并提供依据原文预览。"""
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+import sys
+from pathlib import Path
+from urllib.parse import urlencode
 
-from app.deps import CurrentUser
-from app.errors import ok
+from fastapi import APIRouter, Query
+from sqlalchemy import select
+
+from app import mcp_bridge
+from app.constants import Code
+from app.deps import CurrentUser, DbSession
+from app.errors import BizError, ok
+from app.models import DocIndex
+
+# docs.py 位于 backend/app/routers/，parents[3] 即项目根；
+# uvicorn --app-dir backend 启动时项目根未必在 sys.path，预览语料需要显式加入。
+_PROJECT_ROOT = Path(__file__).resolve().parents[3]
+if str(_PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(_PROJECT_ROOT))
+
+from mcp_server.corpus import docs_data  # noqa: E402
 
 router = APIRouter(tags=["文档检索"])
 
 
+def _preview_url(file_name: str, page: str) -> str:
+    """构造前端可直接使用的原文预览地址。"""
+    return "/docs/preview?" + urlencode({"file_name": file_name, "page": page})
+
+
 @router.get("/docs/search")
-def search_docs(
+async def search_docs(
     current_user: CurrentUser,
-    q: str = Query(default=""),
+    q: str = Query(..., description="检索词，必填且不可为空串"),
+    part_no: str = Query(default="", description="零件号过滤，默认不过滤"),
+    top_k: int = Query(default=5, ge=1, le=30, description="返回条数 1..30"),
 ) -> dict:
-    """D2 占位：RAG 由 D3 的 MCP 工具（doc_search）接入，此处返回明确提示。"""
+    """经 MCP 协议调用 doc_search（RAG / Chroma），返回可回链命中。
+
+    工具失败 / 超时一律报 503 并带可见原因，不降级成占位、不伪造命中。
+    """
+    if not q.strip():
+        raise BizError(Code.INVALID_PARAM, "检索词 q 不能为空", 400)
+
+    try:
+        hits = await mcp_bridge.search_documents(q.strip(), part_no, top_k)
+    except Exception as exc:  # noqa: BLE001
+        raise BizError(Code.INTERNAL, f"RAG 工具不可用：{exc}", 503) from exc
+
+    items: list[dict] = []
+    for hit in hits:
+        file_name = str(hit.get("file_name", "")).strip()
+        page = str(hit.get("page", "")).strip()
+        # 依据出处唯一口径：文件 + 页码均非空才可回链；工具层已过滤，这里再兜一道
+        if not file_name or not page:
+            continue
+        items.append(
+            {
+                "file_name": file_name,
+                "page": page,
+                "excerpt": str(hit.get("excerpt", "")),
+                "score": hit.get("score", 0.0),
+                "part_no": str(hit.get("part_no", "")),
+                "doc_version": str(hit.get("doc_version", "")),
+                "chunk_id": str(hit.get("chunk_id", "")),
+                "preview_url": _preview_url(file_name, page),
+            }
+        )
+
     return ok(
         {
             "query": q,
-            "items": [],
-            "enabled": False,
-            "placeholder": "RAG 由 D3 的 MCP 工具接入",
+            "part_no": part_no,
+            "top_k": top_k,
+            "items": items,
+            "returned": len(items),
+            "enabled": True,
+            "source": "mcp:doc_search",
+        }
+    )
+
+
+@router.get("/docs/preview")
+def preview_doc(
+    db: DbSession,
+    current_user: CurrentUser,
+    file_name: str = Query(..., description="依据文件名，必填"),
+    page: str = Query(..., description="依据页码，必填"),
+) -> dict:
+    """按 file_name + page 返回本地复现用固定模拟原文（非真实 PDF）。
+
+    只读 SELECT 校验 (file_name, page_no) 在 doc_index 有登记；不写任何表。
+    """
+    # 精确匹配 DOCUMENTS：找不到文件 / 页码一律 404，不模糊匹配、不伪造
+    doc = next(
+        (d for d in docs_data.DOCUMENTS if d["file_name"] == file_name), None
+    )
+    text = None
+    if doc is not None:
+        text = next((body for pg, body in doc["pages"] if pg == page), None)
+    if doc is None or text is None:
+        raise BizError(
+            Code.NOT_FOUND, "未找到该依据出处的原文（file_name / page 不匹配）", 404
+        )
+
+    # 只读 SELECT：确认登记并取回 chunk_id，绝不产生任何写操作
+    row = db.execute(
+        select(DocIndex).where(
+            DocIndex.file_name == file_name, DocIndex.page_no == page
+        )
+    ).scalars().first()
+    if row is None:
+        raise BizError(Code.NOT_FOUND, "该依据出处未在 doc_index 登记", 404)
+
+    return ok(
+        {
+            "file_name": file_name,
+            "page": page,
+            "doc_type": doc["doc_type"],
+            "part_no": doc["part_no"],
+            "doc_version": doc["doc_version"],
+            "text": text,
+            "chunk_id": row.chunk_id or "",
+            "simulated": True,
+            "note": "本地复现用内联固定模拟文本，非真实 PDF；原文不落盘",
+            "source": "doc_index + corpus",
         }
     )

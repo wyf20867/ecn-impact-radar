@@ -22,9 +22,14 @@ uv venv --python 3.12 .venv
 uv sync                              # 依赖统一在 pyproject.toml / uv.lock
 mysql -u root -p < db_schema.sql      # 只建 6 张表到业务库 ecn_radar
 uv run python backend/seed.py         # 可选：灌入本地复现用模拟数据
-uv run uvicorn app.main:app --app-dir backend --port 8000
-uv run python backend/tests_smoke.py  # 另开终端：HTTP 冒烟
+uv run uvicorn app.main:app --app-dir backend --port 8000   # 终端 1：后端
+uv run python backend/tests_smoke.py                        # 终端 2：HTTP 冒烟 69/69
+cd frontend && npm install && npm run dev                   # 终端 3：Vue3 五个页面（5173）
+uv run python docs/d5_e2e.py                               # 终端 4：90 秒演示路径 37/37
 ```
+
+> 每行各开一个终端；前端 dev server 的 proxy 把 `/auth`、`/ecn`、`/impact-items`、`/signoffs`、`/change-logs`、`/docs`、`/health` 转发到 8000。
+> 首次检索会拉起 MCP server 子进程 + Chroma，实测约 11 秒，属正常冷启动。
 
 MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表先移入归档库并双份备份，随后按本人拍板连同归档库、空库一并删除；工作库只保留本项目 6 张表。依赖已装齐：`chromadb 1.5.9` / `langchain 1.5.0` / `langchain-mcp-adapters` / `mcp`（FastMCP）/ `langchain-ollama 1.1.0`；本机 Ollama 有 `qwen3.5:2b` / `qwen3:1.7b` / `bge-m3:latest`。实测见 `06-D3-验收记录.md` 与 `07-D4-验收记录.md`。
 
@@ -52,17 +57,20 @@ uv run python .workbuddy/hooks/selftest.py
 ## 结课验收清单（对着打勾）
 
 - [ ] 能复述 10 条硬规则、5 个子代理角色、当前阶段该读哪份文档
-- [ ] 页面 ≤5、业务表 ≤6，每个页面有业务动作，至少一处真实写操作（D2 已确认 6 张表；页面在 D5）
+- [x] 页面 ≤5、业务表 ≤6，每个页面有业务动作，至少一处真实写操作（D5：**恰好 5 个路由页面**，每页动作与写落点见 `09-D5-验收记录.md` 第 3 节；业务表仍 6 张）
 - [x] 登录注册 + 3 套业务 CRUD；重启后数据仍在；非法输入被拒；未登录访问被拒（D2 实测 64/64 冒烟 + 重启持久化核对）
 - [x] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲（D4：5 张 SVG 共 43 节点 + `08-D4-智能体流程图节点说明.md`）
 - [x] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具（D4 复跑：server 自测 17/17、client 5/5，运行记录实测 `doc_search=7` / 业务库工具 9 次）
 - [x] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（D4 实测 12 条 confirmed 影响项依据全非空；未确认闸门停 draft；漏列与无依据均被拒）
 - [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危结构变更拦截（护栏自测 9/9，含 `RENAME TABLE`）
-- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（已跑**五轮**反馈循环，最新两轮见 `07-D4-验收记录.md` 第 6 节）
-- [ ] 90 秒演示路径本机走通；评估三行数字均为实测（D6）
+- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（已跑**六轮**反馈循环，第 6 轮见 `09-D5-验收记录.md` 第 7 节）
+- [x] 90 秒演示路径本机走通（D5：`docs/d5_e2e.py` **PASS 37 / FAIL 0**；逐秒脚本见 `10-D5-90秒演示路径.md`）
+- [ ] 评估三行数字均为实测（D6）
 - [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志（逐字稿与视频属 D7）
 
 > 阶段状态：D1 定题与两张卡、D2 建表 + 后端、D3 Chroma / RAG / MCP server / LangChain client、**
-> D4 五个智能体 + 本地 Qwen + 人工确认闸门 + 安全件强拦截 + 5 张流程图** 均已完成；
-> D5 前端与 `/docs/search` 接入、D6 评估、D7 口稿与视频待办。
-> 详见 `05-D2-验收记录.md`、`06-D3-验收记录.md`、`07-D4-验收记录.md`、`08-D4-智能体流程图节点说明.md`。
+> D4 五个智能体 + 本地 Qwen + 人工确认闸门 + 5 张流程图**、
+> **D5 Vue3 五个页面 + `/docs/search` 真实 MCP RAG + 依据回链 + 台账换版展示 + 90 秒演示路径** 均已完成；
+> D6 逐条手动验收与召回率评估、D7 口稿与视频待办。
+> 详见 `05-D2-验收记录.md`、`06-D3-验收记录.md`、`07-D4-验收记录.md`、`08-D4-智能体流程图节点说明.md`、
+> `09-D5-验收记录.md`、`10-D5-90秒演示路径.md`。

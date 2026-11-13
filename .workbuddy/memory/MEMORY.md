@@ -64,6 +64,16 @@
 - 实测：模型 smoke PASS 3.7s；D4 端到端含 Qwen **19/19**、纯规则 **18/18**；MCP server **17/17**、LangChain client **5/5**、护栏 **9/9**、规则级 **3/3**、HTTP 冒烟 **64/64**。详见 `07-D4-验收记录.md`。
 - 已知项：2B 模型抽取质量有限、离线哈希向量无语义泛化，D6 与视频须如实说明；`impact_item.status` / `ecn.status` 状态推进用 SQLAlchemy 直连（MCP 无对应工具），数据写入仍走 MCP；后端 `GET /docs/search` 接入留 D5。
 
+## D5 已落地（2026-11-13，实测）
+
+- `frontend/`：Vite + Vue3 + TS + Element Plus，**恰好 5 个路由页面**（`/login`、`/ecn`、`/impact`、`/signoff`、`/changelog`），每页至少一个业务动作；`npm run build`（vue-tsc + vite）通过；dev proxy 把 7 个前缀转发到 8000。
+- 后端 `GET /docs/search` 从 D2 占位改为经 **MCP 协议**调 `doc_search`（`backend/app/mcp_bridge.py` 复用 LangChain MCP client，串行化 + 25s 超时，失败 503 不降级、不伪造命中）；新增 `/docs/preview` 按 `file_name + page` 只读查 `doc_index` 返回模拟原文。依据回链闭环＝检索 → 预览 → 人工回填 `PUT /impact-items/{id}`。
+- **口径勿改**：字段非空 ≠ 依据可回链，演示数据文件名必须与 `mcp_server/corpus/docs_data.py` + `doc_index` 一致；D2 占位文件名（如 `WI_DEMO_001.pdf`）预览必然 404。`backend/seed.py` 已在定义层修正（新环境自洽），当前库已入库历史行保留原样、pending 态不绕过门禁订正；D5 演示主路径用新建 ECN。
+- 人工确认点：提交会签与人工发布都必须 `ElMessageBox.confirm` 二次确认；四方齐签含**工艺员本人**；登记台账后默认停 `logged`，发布只由人点击触发。
+- 实测：D5 e2e `docs/d5_e2e.py` **37/37**、HTTP 冒烟 **69/69**（D2 基线 64 中 1 条占位断言改写 + 新增 5 条）、前端 build 通过、无头 Edge 登录页截图 `docs/screenshots/d5_login.png`、前后端 proxy 连通；D2–D4 全量回归无回退（护栏 9/9、规则 3/3、MCP 17/17、client 5/5、D4 含模型 19/19、纯规则 18/18、llm_smoke 3.9s）。
+- 交付文档：`09-D5-验收记录.md`、`10-D5-90秒演示路径.md`、`docs/d5_e2e.py`；第 6 轮反馈循环固化进 `SKILL.md` 第 22–23 条。
+- 已知项：当前库历史 seed 行仍是占位文件名；首次检索约 11s；未做逐点击浏览器自动化；主 chunk 1.19MB 警告；CORS 全开仅本地复现；语料为内联模拟文本、无语义泛化。D6/D7 如实说明。
+
 ## 交付物
 
 源码仓库 + harness md + 项目逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图。

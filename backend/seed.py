@@ -4,6 +4,9 @@
 运行：uv run python backend/seed.py
 幂等：按唯一键（用户名 / ecn_no / (ecn_id, object_ref) / (ecn_id, role)）先查后插，
       重复运行不重复插入、不报唯一键错。
+
+口径：演示数据的依据文件名 + 页码必须与 mcp_server/corpus/docs_data.py 及
+      doc_index 登记一致，否则 /docs/preview 点不开；字段非空不等于依据可回链。
 """
 from __future__ import annotations
 
@@ -39,9 +42,9 @@ ECN_SPECS: list[dict[str, Any]] = [
         "status": EcnStatus.DRAFT.value,
         "item_status": ItemStatus.DRAFT.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-001/A", "WI_DEMO_001.pdf", "12", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-001", "WI_DEMO_001.pdf", "12", ""),
-            ("PROCESS_CARD", "PC-DEMO-001", "PC_DEMO_001.pdf", "3", ""),
+            ("BOM_NODE", "DEMO-PART-001/A", "WI-DEMO-PART-001-A.pdf", "P12", ""),
+            ("WORK_INSTRUCTION", "WI-DEMO-001", "WI-DEMO-PART-001-A.pdf", "P12-13", ""),
+            ("PROCESS_CARD", "PC-DEMO-001", "PC-DEMO-PART-001-A.pdf", "P3", ""),
         ],
         "signoffs": [
             (Role.ENGINEER.value, SignoffStatus.PENDING.value),
@@ -60,8 +63,8 @@ ECN_SPECS: list[dict[str, Any]] = [
         "status": EcnStatus.PENDING.value,
         "item_status": ItemStatus.CONFIRMED.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-002/B", "WI_DEMO_002.pdf", "8", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-002", "WI_DEMO_002.pdf", "8", ""),
+            ("BOM_NODE", "DEMO-PART-002/B", "WI-DEMO-PART-002-B.pdf", "P8", ""),
+            ("WORK_INSTRUCTION", "WI-DEMO-002", "WI-DEMO-PART-002-B.pdf", "P8", ""),
         ],
         # 只放一条待签占位：演示单人 approve 后主单仍为 pending（S1 回归）；
         # 1008 兜底防线由 backend/tests_rules.py 做规则级验证
@@ -79,8 +82,8 @@ ECN_SPECS: list[dict[str, Any]] = [
         "status": EcnStatus.PENDING.value,
         "item_status": ItemStatus.CONFIRMED.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-003/A", "WI_DEMO_003.pdf", "5", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-003", "WI_DEMO_003.pdf", "5", ""),
+            ("BOM_NODE", "DEMO-PART-003/A", "WI-DEMO-PART-003-A.pdf", "P7", ""),
+            ("WORK_INSTRUCTION", "WI-DEMO-003", "WI-DEMO-PART-003-A.pdf", "P7", ""),
         ],
         "signoffs": [
             (Role.QUALITY.value, SignoffStatus.PENDING.value),

@@ -41,7 +41,7 @@
 | 数据库设计 | `db_schema.md`、`lint-sql-risk` 类技能 |
 | 接口 / 后端 | `api_spec.md` |
 | MCP 与 Agent | `api_spec.md` + `00-要求对照与执行口径.md` 第 4 节；D4 起另看 `08-D4-智能体流程图节点说明.md` |
-| 前端页面 | `requirements.md`、`db_schema.md` |
+| 前端页面 | `requirements.md`、`db_schema.md`、`api_spec.md` 第 2 节、`frontend/README.md` |
 | 交付验收 | 本文件、`README.md` 验收清单、`.workbuddy/memory/MEMORY.md` |
 
 ## 子代理分工（subagent_type 硬隔离）

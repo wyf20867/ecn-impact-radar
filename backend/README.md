@@ -21,13 +21,14 @@ backend/
     constants.py        # 角色 / 状态机 / 对象类型 / 错误码常量
     rules.py            # 可复用业务规则（F-05 强制点集中在此）
     deps.py             # 鉴权依赖 get_current_user
+    mcp_bridge.py       # D5：经 MCP 协议调用 doc_search（RAG / Chroma）
     routers/
       auth.py           # /auth/*
       ecn.py            # /ecn、/ecn/{id}/submit、/ecn/{id}/publish
       impact_items.py   # /impact-items
       signoffs.py       # /signoffs
       change_logs.py    # /change-logs
-      docs.py           # /docs/search（D2 占位）
+      docs.py           # /docs/search（真实 MCP RAG）、/docs/preview（依据原文预览）
   seed.py               # 幂等演示数据
   init_db.py            # 【禁用】不再建表，仅打印提示后退出
   tests_smoke.py        # HTTP 冒烟脚本（需启动服务）
@@ -58,6 +59,7 @@ uv run uvicorn app.main:app --app-dir backend --reload --port 8000
 其它脚本：
 
 ```bash
+uv run python mcp_server/ingest.py     # 幂等：固定模拟语料入 doc_index + Chroma（D5 检索前必跑）
 uv run python backend/seed.py          # 幂等插入演示数据（建议先跑）
 uv run python backend/tests_smoke.py   # 对已启动服务跑 HTTP 冒烟
 uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务回滚，不需启动服务）
@@ -150,7 +152,8 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 | POST | `/signoffs` | 确认 / 驳回（`action=approve\|reject`） | 是 |
 | GET | `/change-logs?ecn_id=` | 台账列表（分页） | 是 |
 | POST | `/change-logs` | 登记台账 `signed → logged` | 是 |
-| GET | `/docs/search?q=` | D2 占位，返回「RAG 由 D3 的 MCP 工具接入」 | 是 |
+| GET | `/docs/search?q=&part_no=&top_k=` | D5 真实 RAG：经 MCP 协议调 `doc_search`，返回带文件 + 页码的命中 | 是 |
+| GET | `/docs/preview?file_name=&page=` | 依据原文预览（本地复现用固定模拟文本），只读校验 `doc_index` 登记 | 是 |
 
 > 写操作（`POST` / `PUT` / `DELETE` 的 ECN / 影响项、`submit`、`publish`、登记台账）
 > 仅工艺员可调用，其余角色调用返回 403 / 1002（见第 5 节 G1）。
@@ -287,7 +290,7 @@ uv run python backend/tests_rules.py
 健康检查、注册（正常 / 重复 / 禁管理员 / 非法输入）、登录（正确 / 错误口令）、
 当前用户、无效 token、ECN 与影响项 CRUD、分页结构、401、403、
 唯一冲突、依据出处、必列类型、状态机非法跃迁、安全件未齐签登记台账被拒（1005）、
-会签驳回回流、文档检索占位；若已跑 `seed.py` 还额外验证管理员代签被拒。
+会签驳回回流、文档检索真实 MCP RAG 与依据回链预览；若已跑 `seed.py` 还额外验证管理员代签被拒。
 另含缺陷回归：S1 单人 approve 仍 pending、四方齐签完整闭环（signed → logged → published）、
 S2 append-only 留痕、S3 带留痕 draft 拒删、G1 非工艺员写操作 403、
 G2 显式 null 不 500、T3 中文长口令不 500。
@@ -298,9 +301,74 @@ G2 显式 null 不 500、T3 中文长口令不 500。
 并验证「真实质量部用户且 approved 不抛 / 伪造 approver 抛 1008」，同样打印
 `PASS / FAIL` 并在失败时退出码非 0。
 
-## 12. D2 边界与后续
+## 12. D5 边界与后续
 
-- `GET /docs/search` 为占位，明确返回「RAG 由 D3 的 MCP 工具接入」，不伪造检索结果。
+- `GET /docs/search` 已接真实 RAG：经 MCP 协议调用独立 `mcp_server` 的 `doc_search`（Chroma），
+  不再返回占位；工具失败 / 超时一律报 503，不降级、不伪造命中。
+- `GET /docs/preview` 按 `file_name + page` 返回依据原文，只读校验 `doc_index` 登记；
+  原文为本地复现用内联固定模拟文本（非真实 PDF），返回标注 `simulated: True`。
 - 会签顺序为软校验，强约束由 D4 智能体强化。
 - 不建库、不改动表结构；`init_db.py` 已禁用建表，6 张表由根目录 `db_schema.sql` 建立。
-- MCP server、Chroma / LangChain、前端页面不在本目录交付范围。
+- MCP server、Chroma / LangChain、前端页面不在本目录交付范围，后端只做协议客户端。
+
+## 13. D5 真实 RAG 与依据预览（接口 + 复现）
+
+### 检索链路
+
+`GET /docs/search` → `app/mcp_bridge.py` → `MultiServerMCPClient`（复用
+`agent/mcp_client.py` 的 `build_connection / unwrap / list_of`）→ 以 stdio 拉起
+`.venv/Scripts/python.exe mcp_server/server.py`（cwd = 项目根）→ 取 `doc_search`
+工具 → Chroma 检索 + `doc_index` 回链校验 → 返回命中。全程走 MCP 协议，
+不直调普通函数、不伪造命中；模块级 `asyncio.Lock` 串行化避免并发各拉一个子进程，
+`asyncio.wait_for(..., 25s)` 防挂起。
+
+### 启动与复现（本地）
+
+```bash
+# 1) 幂等入库：固定模拟语料写入 doc_index + Chroma（已入库可跳过，重复运行安全）
+uv run python mcp_server/ingest.py
+
+# 2) 启动后端（示例用 8011 端口，避免与主会话默认端口冲突）
+uv run uvicorn app.main:app --app-dir backend --port 8011
+
+# 3) 冒烟（另一个终端）
+ECN_BASE_URL=http://127.0.0.1:8011 uv run python backend/tests_smoke.py
+```
+
+### 接口返回
+
+`GET /docs/search?q=作业指导书&part_no=DEMO-PART-001&top_k=3`（需 Bearer token）：
+
+```json
+{"code": 0, "msg": "ok", "data": {
+  "query": "作业指导书", "part_no": "DEMO-PART-001", "top_k": 3,
+  "items": [{"file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
+             "excerpt": "本地复现用模拟数据｜...", "score": 0.83,
+             "part_no": "DEMO-PART-001", "doc_version": "A", "chunk_id": "chk_...",
+             "preview_url": "/docs/preview?file_name=WI-DEMO-PART-001-A.pdf&page=P12"}],
+  "returned": 3, "enabled": true, "source": "mcp:doc_search"}}
+```
+
+`q` 必填且不可为空串（空串报 1003）；`part_no` 默认 `""`；`top_k` 取 1..30，默认 5。
+工具返回空命中时如实返回 `items: []` 且 `enabled: true`；MCP 调用失败 / 超时返回
+`code=1500 / HTTP 503`，`msg` 带可见原因，不 fallback 成占位数据。
+
+`GET /docs/preview?file_name=...&page=...`（需 Bearer token，未登录 401）：
+
+```json
+{"code": 0, "msg": "ok", "data": {
+  "file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
+  "doc_type": "WORK_INSTRUCTION", "part_no": "DEMO-PART-001",
+  "doc_version": "A", "text": "本地复现用模拟数据｜...",
+  "chunk_id": "chk_...", "simulated": true,
+  "note": "本地复现用内联固定模拟文本，非真实 PDF；原文不落盘",
+  "source": "doc_index + corpus"}}
+```
+
+`file_name` / `page` 按 `mcp_server/corpus/docs_data.py` 的 `DOCUMENTS` 精确匹配，
+找不到页码或 `(file_name, page_no)` 未在 `doc_index` 登记一律 404（不模糊匹配、不伪造）。
+`docs_data.py` 的 `WI-DEMO-PART-001-A.pdf` 与 `seed.py` 影响项里的 `WI_DEMO_001.pdf`
+并不相同，用后者查预览会明确返回 404，属预期行为。
+
+> 检索会拉起 MCP 子进程，单次请求耗时高于普通 CRUD；`tests_smoke.py` 对这几个请求
+> 单独用 `httpx.Client(timeout=40)`，避免基线断言因超时误报。

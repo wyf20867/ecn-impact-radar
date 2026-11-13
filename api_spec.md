@@ -9,9 +9,9 @@
 | - | - | - | - | - |
 | 1 | 登录 / 注册 | 全部 | 登录、注册 | `/auth/*` |
 | 2 | ECN 录入 | 工艺员 | 新增 / 修改 ECN 要点 | `/ecn` |
-| 3 | 影响项核对 | 工艺员 | 查看列表与依据、**增删改**、提交会签 | `/impact-items`、`/docs/search`、`/ecn/{id}/submit` |
-| 4 | 会签 | 质量 / 采购 / 车间 | 确认或驳回 | `/signoffs` |
-| 5 | 变更台账 | 工艺员 / 车间 | 登记台账、通知换版、**人工发布** | `/change-logs`、`/ecn/{id}/publish` |
+| 3 | 影响项核对 | 工艺员 | 查看列表与依据、**增删改**、**依据回链（检索 → 预览原文 → 回填）**、提交会签 | `/impact-items`、`/impact-items/{id}`、`/docs/search`、`/docs/preview`、`/ecn/{id}/submit` |
+| 4 | 会签 | 工艺 / 质量 / 采购 / 车间（四方齐签） | 确认或驳回 | `/signoffs` |
+| 5 | 变更台账 | 工艺员 / 车间 | 登记台账、`A → B` 换版展示、通知换版、**人工发布** | `/change-logs`、`/ecn/{id}/publish` |
 
 ## 2　REST 接口清单
 
@@ -25,9 +25,18 @@
 | POST | `/ecn/{id}/publish` | 发布换版：`logged → published` | **是，禁止自动调用** |
 | GET/POST | `/impact-items?ecn_id=` | 影响项列表（分页）、新增 | 否 |
 | PUT/DELETE | `/impact-items/{id}` | 增删改影响项 | 否 |
-| GET | `/docs/search?q=` | RAG 检索，返回文件 + 页码 + 分块 | 否 |
+| GET | `/docs/search?q=&part_no=&top_k=` | **D5 真实 MCP RAG**：经 `doc_search` 返回文件 + 页码 + 分块 + `preview_url` | 否 |
+| GET | `/docs/preview?file_name=&page=` | 按依据出处返回该页原文（只读校验 `doc_index` 登记，标注模拟数据） | 否 |
 | GET/POST | `/signoffs?ecn_id=` | 会签记录、确认 / 驳回 | **是** |
 | GET/POST | `/change-logs?ecn_id=` | 台账列表、登记 | 是 |
+
+### D5 文档检索契约（2026-11-13 已落地）
+
+- `/docs/search` 由 `backend/app/mcp_bridge.py` 经 **MCP 协议**（LangChain `MultiServerMCPClient` + `load_mcp_tools`）拉起 `mcp_server` 调 `doc_search`，不是普通函数直调；每次调用串行化，25s 硬超时。
+- 返回 `data = {query, part_no, top_k, items[], returned, enabled: true, source: "mcp:doc_search"}`；`items[]` 每条含 `file_name / page / excerpt / score / part_no / doc_version / chunk_id / preview_url`。
+- 空命中如实返回 `items: []`，不伪造；工具失败 / 超时返回 `code=1500 / HTTP 503` 且 `msg` 带原因，**不降级成 D2 占位**。
+- `/docs/preview` 只按 `file_name + page` 精确匹配语料并只读 `SELECT doc_index` 校验登记，找不到返回 404。原文是本地复现用内联模拟文本（`simulated: true`），不是真实 PDF。
+- 依据出处仍以 `evidence_file + evidence_page` 均非空为准；**字段非空不等于可回链**，演示数据文件名必须与 `mcp_server/corpus/docs_data.py` / `doc_index` 一致（第 6 轮反馈循环）。
 
 业务约束（对应验收 F-05）：`ecn_no` 唯一；状态只能按 `db_schema.md` 第 3 节转换；无依据出处的影响项不得进入待签清单；安全件缺质量部签字不得进入 `logged`。非法输入与越权访问需返回明确错误码。
 
@@ -61,7 +70,8 @@
 
 ## 5　失败与兜底
 
-- RAG 无命中或分数低于阈值：影响项标注「依据缺失」，禁止进入待签清单，转人工补录。
+- RAG 无命中或分数低于阈值：影响项标注「依据缺失」，禁止进入待签清单，转人工补录。D5 前端在首次零命中时自动放宽到 `part_no` 兜底检索一次（召回优先、宁可多列），仍无命中则如实展示空态。
+- MCP 工具连续失败 / 超时：停止重试、返回 503 并带可见原因，不做静默降级；前端提示人工核对文件与页码后回填依据。
 - `bom_neighborhood_query` 超时：缩 `depth`、走索引，不做 18 万行全图遍历。
 - 工具连续两次失败：停止重试、转人工录入、样本进 badcase 集。
 - 阈值统一往「多列」偏（漏列不可接受、误列可以接受），并在评估报告中说明取舍。
