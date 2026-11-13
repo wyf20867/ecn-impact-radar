@@ -21,6 +21,17 @@ export interface LoginResult {
   user: UserInfo
 }
 
+// 管理员用户管理入参（仅 ADMIN 可用，对应 backend/app/routers/auth.py）
+export interface AdminUserCreatePayload {
+  username: string
+  password: string
+  role: Role | string
+}
+export interface AdminUserUpdatePayload {
+  role?: Role | string | null
+  password?: string | null
+}
+
 export interface Ecn {
   id: number
   ecn_no: string

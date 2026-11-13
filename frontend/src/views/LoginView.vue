@@ -91,7 +91,7 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { User, Lock, Aim, Link, Stamp, Right } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { setAuth } from '@/stores/auth'
-import { ROLE_OPTIONS } from '@/labels'
+import { ROLE_OPTIONS, homeRouteForRole } from '@/labels'
 
 const router = useRouter()
 const mode = ref<'login' | 'register'>('login')
@@ -135,7 +135,8 @@ async function onSubmit(): Promise<void> {
       const result = await api.login({ username: form.username, password: form.password })
       setAuth(result.access_token, result.user)
       ElMessage.success(`欢迎，${result.user.username}（${result.user.role}）`)
-      void router.push('/ecn')
+      // 按角色落到最贴合其职责的工作台（管理员→用户管理；会签角色→会签；工艺员→ECN 录入）
+      void router.push(homeRouteForRole(result.user.role))
     } else {
       await api.register({ username: form.username, password: form.password, role: form.role })
       ElMessage.success('注册成功，请切换到登录')

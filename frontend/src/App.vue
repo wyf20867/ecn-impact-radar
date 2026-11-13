@@ -14,7 +14,7 @@
               <span>{{ group.title }}</span>
               <el-icon class="group-arrow" :class="{ open: groupOpen[group.title] }"><ArrowDown /></el-icon>
             </div>
-            <template v-if="groupOpen[group.title]">
+            <template v-if="groupOpen[group.title] !== false">
               <div
                 v-for="item in group.items"
                 :key="item.path"
@@ -97,7 +97,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Aim, Document, Stamp, Tickets, User, SwitchButton, Fold, Expand, WarningFilled, ArrowDown,
+  Aim, Document, Stamp, Tickets, UserFilled, SwitchButton, Fold, Expand, WarningFilled, ArrowDown,
 } from '@element-plus/icons-vue'
 import { authState, clearAuth } from '@/stores/auth'
 import { roleLabel } from '@/labels'
@@ -105,37 +105,41 @@ import { roleLabel } from '@/labels'
 const route = useRoute()
 const router = useRouter()
 
-// 分组导航：恰好 5 个页面，分为「业务操作」与「账号」两组
-interface NavItem { path: string; title: string; icon: typeof Document }
-interface NavGroup { title: string; items: NavItem[] }
-const navGroups: NavGroup[] = [
-  {
-    title: '业务操作',
-    items: [
-      { path: '/ecn', title: 'ECN 录入', icon: Document },
-      { path: '/impact', title: '影响项核对', icon: Aim },
-      { path: '/signoff', title: '会签', icon: Stamp },
-      { path: '/changelog', title: '变更台账', icon: Tickets },
-    ],
-  },
-  {
-    title: '账号',
-    items: [
-      { path: '/login', title: '登录 / 注册', icon: User },
-    ],
-  },
-]
-
-// 分组折叠状态：默认全部展开
-const groupOpen = reactive<Record<string, boolean>>({})
-for (const g of navGroups) {
-  if (groupOpen[g.title] === undefined) groupOpen[g.title] = true
-}
-function toggleGroup(title: string): void {
-  groupOpen[title] = !groupOpen[title]
-}
-
 const currentRole = computed(() => roleLabel(authState.user?.role ?? ''))
+
+// 分组导航（响应式）：
+// 业务操作对全员可见；「系统」分组仅管理员可见（用户管理）。
+// 原「账号 / 登录·注册」分组已移除——登录态下退出按钮已提供登出，登录页由登出后进入，无需常驻菜单项。
+interface NavItem { path: string; title: string; icon: typeof Document }
+interface NavGroup { title: string; items: NavItem[]; adminOnly?: boolean }
+const isAdmin = computed(() => (authState.user?.role ?? '') === 'ADMIN')
+const navGroups = computed<NavGroup[]>(() => {
+  const groups: NavGroup[] = [
+    {
+      title: '业务操作',
+      items: [
+        { path: '/ecn', title: 'ECN 录入', icon: Document },
+        { path: '/impact', title: '影响项核对', icon: Aim },
+        { path: '/signoff', title: '会签', icon: Stamp },
+        { path: '/changelog', title: '变更台账', icon: Tickets },
+      ],
+    },
+  ]
+  if (isAdmin.value) {
+    groups.push({
+      title: '系统',
+      adminOnly: true,
+      items: [{ path: '/users', title: '用户管理', icon: UserFilled }],
+    })
+  }
+  return groups
+})
+
+// 分组折叠状态：默认全部展开；遇到未记录的组默认展开，避免动态出现的管理员分组不显示。
+const groupOpen = reactive<Record<string, boolean>>({})
+function toggleGroup(title: string): void {
+  groupOpen[title] = groupOpen[title] === undefined ? false : !groupOpen[title]
+}
 
 // 整条侧栏折叠：状态存 localStorage，刷新后保持；窄屏（<1100px）默认折叠。
 const SIDEBAR_KEY = 'ecn-radar-sidebar-collapsed'
@@ -151,10 +155,6 @@ function toggleSidebar(): void {
 }
 
 function go(item: NavItem): void {
-  if (item.path === '/login') {
-    onLogout()
-    return
-  }
   if (route.path !== item.path) void router.push(item.path)
 }
 

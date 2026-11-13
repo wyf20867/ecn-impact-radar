@@ -52,6 +52,21 @@ export function roleLabel(role: string): string {
 // 会签顺序：工艺 → 质量 → 采购 → 车间（与 backend/app/constants.py 一致）
 export const SIGNOFF_ORDER: Role[] = ['ENGINEER', 'QUALITY', 'PURCHASE', 'WORKSHOP']
 
+// 登录后按角色落地到「最贴合其职责」的页面，让不同角色进入不同的工作台：
+// 工艺员建单 → ECN 录入；质量 / 采购 / 车间会签 → 会签；管理员 → 用户管理。
+export function homeRouteForRole(role: string): string {
+  switch (role) {
+    case 'ADMIN':
+      return '/users'
+    case 'QUALITY':
+    case 'PURCHASE':
+    case 'WORKSHOP':
+      return '/signoff'
+    default:
+      return '/ecn'
+  }
+}
+
 export const OBJECT_TYPE_OPTIONS = [
   { value: 'BOM_NODE', label: 'BOM 节点（必列）' },
   { value: 'WORK_INSTRUCTION', label: '作业指导书（必列）' },

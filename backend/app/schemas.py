@@ -162,6 +162,38 @@ class ChangeLogCreate(BaseModel):
     workshop_notified: int = Field(default=0, ge=0, le=1)
 
 
+# ---------- 管理员用户管理（仅 ADMIN 可调） ----------
+
+
+class AdminUserCreate(BaseModel):
+    """管理员新建账号：可指定任意角色（含 ADMIN）；口令仍需受 bcrypt 72 字节上限约束。"""
+
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=6, max_length=72)
+    role: str = Field(default=Role.ENGINEER.value)
+
+    @field_validator("password")
+    @classmethod
+    def _pw_limit(cls, v: str) -> str:
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("口令超过 72 字节，请缩短后重试")
+        return v
+
+
+class AdminUserUpdate(BaseModel):
+    """管理员改账号：改角色或重置口令（口令留空则不修改）。"""
+
+    role: str | None = None
+    password: str | None = Field(default=None, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def _pw_limit_opt(cls, v: str | None) -> str | None:
+        if v is not None and len(v.encode("utf-8")) > 72:
+            raise ValueError("口令超过 72 字节，请缩短后重试")
+        return v
+
+
 def page_payload(
     items: list[dict[str, Any]], total: int, page: int, page_size: int
 ) -> dict[str, Any]:

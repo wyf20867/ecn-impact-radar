@@ -82,6 +82,12 @@
 - 逐条验收 15 项全过（`11-D6-验收与评估记录.md`）；README「评估三行数字均为实测」已勾选。
 - 评估 ECN 走完整链产生会签留痕，按 append-only 保留在库（脚本护栏自动拒绝删除）。
 
+## D6b 已落地（2026-11-13，应反馈，勿改口径）
+
+- **角色差异口径（勿改）**：业务数据跨角色共享（跨部门会签）是正确设计；差异在**权责**——谁可写 ECN / 谁可签（安全件必质量本人）/ 谁可发布 / 谁能管账号。UI 差异 = 导航按角色显隐 + 登录按角色落地工作台（`labels.ts` 的 `homeRouteForRole`：ADMIN→`/users`、会签角色→`/signoff`、默认→`/ecn`）+ 各页角色化提示。
+- **改动落点**：`frontend/src/App.vue` 删「登录/注册」分组；`frontend/src/router/index.ts` 新增 `/users` 路由（`meta.roles:['ADMIN']`）+ 角色守卫；`backend/app/routers/auth.py` 新增 `require_admin` + 4 接口（`/auth/users` GET/POST/PUT/DELETE，含禁删自己、禁删 5 演示账号、唯一管理员不可改非管理员）；`frontend/src/views/UsersView.vue`（新增）。sys_user 属锁定 6 表未增列，故无启用/禁用状态位、界面明确说明。
+- 实测：非 ADMIN 调 `/auth/users` 403、演示账号删除 403、测试账号删除 200；前端 build 14.5s；按角色无头截图差异可见。详见 `12-D6b-角色差异化与用户管理.md`。
+
 ## 交付物
 
 源码仓库 + harness md + 项目逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图。

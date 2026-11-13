@@ -1,5 +1,7 @@
 import { request } from './http'
 import type {
+  AdminUserCreatePayload,
+  AdminUserUpdatePayload,
   ChangeLog,
   ChangeLogCreatePayload,
   DocPreviewData,
@@ -27,6 +29,15 @@ export const api = {
   login: (body: { username: string; password: string }) =>
     request<LoginResult>('/auth/login', { method: 'POST', body, skipAuthRedirect: true }),
   me: () => request<UserInfo>('/auth/me'),
+
+  // 用户管理（仅 ADMIN）：列表 / 新建 / 改角色与口令 / 删除
+  listUsers: (params: { role?: string; keyword?: string; page: number; page_size: number }) =>
+    request<PageData<UserInfo>>('/auth/users', { params }),
+  createUser: (body: AdminUserCreatePayload) =>
+    request<UserInfo>('/auth/users', { method: 'POST', body }),
+  updateUser: (id: number, body: AdminUserUpdatePayload) =>
+    request<UserInfo>(`/auth/users/${id}`, { method: 'PUT', body }),
+  deleteUser: (id: number) => request<IdResult>(`/auth/users/${id}`, { method: 'DELETE' }),
 
   // ECN 主表
   listEcn: (params: { part_no?: string; status?: string; page: number; page_size: number }) =>
