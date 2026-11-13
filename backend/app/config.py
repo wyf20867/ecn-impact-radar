@@ -13,9 +13,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     """运行期配置。字段名与 .env 键名大小写不敏感对应。"""
 
-    # 数据库连接串：指向本地 MySQL 8 的本项目独立库 ecn_radar_b1
-    # 注意：同名库 ecn_radar 已被另一个 ECN 项目占用（含真实数据），本项目不得复用
-    db_url: str = "mysql+pymysql://root:root@127.0.0.1:3306/ecn_radar_b1?charset=utf8mb4"
+    # 数据库连接串：指向本地 MySQL 8 的本项目业务库 ecn_radar
+    db_url: str = "mysql+pymysql://root:root@127.0.0.1:3306/ecn_radar?charset=utf8mb4"
     # JWT 签名密钥：本地开发占位值，部署必须覆盖
     jwt_secret: str = "local-dev-only-please-change-me"
     # token 有效期（分钟），默认 24 小时

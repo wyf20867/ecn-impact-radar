@@ -6,13 +6,14 @@
 -- 执行：mysql -u root -p < db_schema.sql
 -- ============================================================
 
--- 独立库说明：本机 ecn_radar 库已被另一个 ECN 项目占用（12 张表、含真实数据），
--- 因此本项目使用独立库 ecn_radar_b1，避免同名表结构冲突，也不触碰任何遗留数据。
-CREATE DATABASE IF NOT EXISTS `ecn_radar_b1`
+-- 业务库：ecn_radar（本项目专用）。2026-11-13 已按本人拍板清理同名旧项目残留：
+-- 旧库 12 张表（含 3 条 ECN / 21 条影响项）整体移入归档库 ecn_radar_archive 并双份备份，
+-- 本库只保留 sys_user / ecn / impact_item / signoff / change_log / doc_index 这 6 张表。
+CREATE DATABASE IF NOT EXISTS `ecn_radar`
   DEFAULT CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE `ecn_radar_b1`;
+USE `ecn_radar`;
 
 -- 1 / 6：系统用户与角色（无外键，最先建）
 CREATE TABLE IF NOT EXISTS `sys_user` (

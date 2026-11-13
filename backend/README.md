@@ -64,7 +64,7 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 ```
 
 > **警示：不要用 `backend/init_db.py` 建表。** 该脚本已禁用建表，只打印提示并退出；
-> 6 张业务表一律由项目根目录 `db_schema.sql`（独立库 `ecn_radar_b1`）建立。
+> 6 张业务表一律由项目根目录 `db_schema.sql`（业务库 `ecn_radar`）建立。
 > `main.py` 启动时不建表、不改动表结构；任何删表 / 改表 / 清表之类的结构变更，
 > 须先输出 SQL 脚本并人工确认，后端不会自动执行。
 
@@ -74,13 +74,13 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 
 | 变量 | 含义 | 本地默认值 |
 | - | - | - |
-| `DB_URL` | MySQL 连接串（本项目独立库） | `mysql+pymysql://root:root@127.0.0.1:3306/ecn_radar_b1?charset=utf8mb4` |
+| `DB_URL` | MySQL 连接串（本项目业务库） | `mysql+pymysql://root:root@127.0.0.1:3306/ecn_radar?charset=utf8mb4` |
 | `JWT_SECRET` | JWT 签名密钥 | `local-dev-only-please-change-me`（本地占位，部署必须覆盖） |
 | `JWT_EXPIRE_MINUTES` | token 有效期（分钟） | `1440` |
 | `TZ` | 业务时区 | `Asia/Shanghai` |
 
-> 本机 `ecn_radar` 库已被另一个 ECN 项目占用（12 张表、含真实数据），**不得复用**；
-> 本项目固定使用独立库 `ecn_radar_b1`，`config.py` 与 `.env.example` 均已指向该库。
+> 2026-11-13 已按本人拍板清理同名旧项目残留：旧库 12 张表及数据整体移入归档库 `ecn_radar_archive` 并双份备份，
+> 业务库改回 `ecn_radar`，`db_schema.sql` / `config.py` / `.env.example` 三处连接串已核对一致。
 
 真实密钥不写死在代码里，只通过环境变量 / `.env` 注入。
 
@@ -248,7 +248,7 @@ seed 预置的 `signoff` 均为 `status=pending` 占位行，按 S1 口径视为
 
 ## 10. ORM 与 DDL 对齐清单（已核对 `db_schema.sql`）
 
-字段类型 / 长度 / 默认值 / 约束以项目根目录 `db_schema.sql`（独立库 `ecn_radar_b1`）为准，
+字段类型 / 长度 / 默认值 / 约束以项目根目录 `db_schema.sql`（业务库 `ecn_radar`）为准，
 `backend/app/models.py` 已逐项对齐（G5）；`backend/init_db.py` 已禁用 `create_all`，
 不会再建出缺列或默认值不一致的表。后端运行期只读写、不改动表结构。
 

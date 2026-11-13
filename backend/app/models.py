@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """6 张业务表的 SQLAlchemy ORM 映射。
 
-字段与类型严格对齐项目根目录 db_schema.sql（独立库 ecn_radar_b1）的物理定义。
+字段与类型严格对齐项目根目录 db_schema.sql（业务库 ecn_radar）的物理定义。
 运行期只做读写，绝不改动表结构；建表脚本 backend/init_db.py 已禁用 create_all，
 避免模型与 DDL 不完全一致时误建出缺列 / 默认值不一致的表。
 """

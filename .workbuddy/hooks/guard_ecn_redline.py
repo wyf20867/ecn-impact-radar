@@ -2,7 +2,7 @@
 """Harness 组件 4 护栏：PreToolUse 确定性拦截。
 
 覆盖两类：
-  A. 高危 SQL（DROP / TRUNCATE / ALTER）——任何场景拦截
+  A. 高危结构变更 SQL（DROP / TRUNCATE / ALTER / RENAME TABLE）——任何场景拦截
   B. B1 题面第 6 节业务红线——仅对代码文件与 Bash 命令拦截，避免误伤文档
      1. 不得改写 PLM 里的 BOM
      2. 不得自动发布变更到车间
@@ -16,7 +16,10 @@ import re
 import sys
 
 SQL_RISK = re.compile(
-    r"\b(DROP|TRUNCATE|ALTER)\s+(TABLE|DATABASE|SCHEMA)\b", re.I
+    r"\b(DROP|TRUNCATE|ALTER)\s+(TABLE|DATABASE|SCHEMA)\b"
+    # 第三轮反馈循环：RENAME TABLE 同样是库结构变更（可跨库移动表），
+    # 旧版未覆盖，会让人误以为只有不可逆语句才受管。纳入后同样须人工确认。
+    r"|\bRENAME\s+TABLE\b", re.I
 )
 PLM_WRITE = re.compile(
     r"\b(UPDATE|INSERT\s+INTO|DELETE\s+FROM)\s+(plm_)?bom\b"

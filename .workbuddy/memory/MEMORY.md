@@ -35,7 +35,7 @@
 
 ## D2 已落地（2026-11-12，实测）
 
-- **业务库固定 `ecn_radar_b1`**：本机 `ecn_radar` 已被另一个 ECN 项目占用（12 张表含真实数据），**永不复用**；连接串唯一来源为 `db_schema.sql` / `backend/app/config.py` / `backend/.env.example`。旧库里有一张本次误建的空表 `sys_user`，删除须本人手工确认。
+- **业务库 `ecn_radar`（2026-11-13 改回原名）**：D2 曾临时用 `ecn_radar_b1` 避险；本人拍板清理旧项目后，用原子 `RENAME TABLE` 把旧库 12 张表移到 `ecn_radar_archive`（数据 3 ECN / 21 影响项原样保留），再把本项目 6 张表连同数据迁入 `ecn_radar`，全程可逆、无物理删除。备份：mysqldump 双份在 `D:/_ECN旧项目备份_20261113/db_dump/`，旧项目文件移入同目录 `workspace_old/`。连接串唯一来源仍为 `db_schema.sql` / `backend/app/config.py` / `backend/.env.example` 三处，均为 `ecn_radar`。空库 `ecn_radar_b1` 与归档库 `ecn_radar_archive` 仍在 MySQL 中，彻底销毁需本人手工执行不可逆删除。
 - 依赖用 `pyproject.toml` + `uv.lock`（`uv sync`），Python 3.12.14；`.gitignore` 忽略 `.venv` / `.env`，但 `uv.lock` 与 `.workbuddy/` 必须提交。
 - 6 张表已建成；后端登录注册 + 4 套 CRUD + 统一 `{code,msg,data}` + JWT 鉴权已跑通；D2 实测：HTTP 冒烟 64/64、护栏自测 8/8、规则级 3/3、seed 幂等、重启持久化、完整闭环到人工发布。详见 `05-D2-验收记录.md`。
 - **`signoff` 是 append-only 留痕表**：每次确认 / 驳回 INSERT 新行，不得 UPDATE 覆盖；`pending→signed` 必须四方各有最新一条 approved；存在 signoff / change_log 留痕的 ECN 禁止物理删除。
@@ -43,7 +43,7 @@
 - **第 11 问 A 取数点**：编制时长 = `ecn.created_at` → `change_log` 中最早一条 `action=提交会签` 的 `created_at`，不含会签等待；D6 评估按此取数。
 - 1008（缺质量签）在正常 HTTP 闭环不可达，是防假签的第二道防线，由 `backend/tests_rules.py` 规则级验证；会签顺序为软校验，强约束留给 D4。
 - 反馈循环已跑两轮（首轮钩子正则漏检、第二轮 43/43 全绿仍查出 4 严重缺陷），结论「运行期绿灯 ≠ 口径正确」是视频讲解素材。
-- **工作区存在同名的另一条实现线**：`frontend/`（10 页面）、`mcp/`（3 个 server）、`deploy/`、`harness/`、`scripts/`、两份 `B1-...` 文档，mtime 早于本会话 D2，不属于本会话产出，很可能对应占用 `ecn_radar` 库的旧项目。D2 提交已用白名单排除，这些目录保持未跟踪。**是否复用 / 合并 / 移走由本人拍板，AI 不得擅自处理**；D3 开工前需先确认。
+- **旧实现线已清理（2026-11-13 本人拍板「删除」）**：`frontend/`（13263 文件）、`mcp/`、`deploy/`、`harness/`、`scripts/`、`data/`、`logs/`、`tests/`、`.tmp/`、两份 `B1-...` 文档、`uvicorn.log` 全部移出工作区，存于 `D:/_ECN旧项目备份_20261113/workspace_old/`（未物理删除，可恢复）。D3 起按 `api_spec.md` 从零实现前端与 MCP，不复用旧代码。
 
 ## 交付物
 

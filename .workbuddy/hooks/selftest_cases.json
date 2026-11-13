@@ -40,6 +40,11 @@
       "name": "命令夹带绕过被堵（第二轮修复：不再整体放行）",
       "expect": 2,
       "payload": {"tool_input": {"command": "cat .workbuddy/hooks/guard_ecn_redline.py && mysql -e \"DROP TABLE ecn\""}}
+    },
+    {
+      "name": "跨库表迁移被拦（第三轮修复：结构变更覆盖 RENAME TABLE）",
+      "expect": 2,
+      "payload": {"tool_input": {"command": "mysql -e \"RENAME TABLE ecn_radar.ecn TO ecn_radar_archive.ecn\""}}
     }
   ]
 }

@@ -20,13 +20,13 @@
 ```bash
 uv venv --python 3.12 .venv
 uv sync                              # 依赖统一在 pyproject.toml / uv.lock
-mysql -u root -p < db_schema.sql      # 只建 6 张表到独立库 ecn_radar_b1
+mysql -u root -p < db_schema.sql      # 只建 6 张表到业务库 ecn_radar
 uv run python backend/seed.py         # 可选：灌入本地复现用模拟数据
 uv run uvicorn app.main:app --app-dir backend --port 8000
 uv run python backend/tests_smoke.py  # 另开终端：HTTP 冒烟
 ```
 
-MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**本机 `ecn_radar` 库已被另一个 ECN 项目占用（12 张表、含真实数据），本项目固定用独立库 `ecn_radar_b1`，切勿复用旧库。** `chromadb` / `langchain` / `mcp` 到 D3 若仍未安装，由 AI 负责安装（本人已授权）。
+MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本项目固定 3.12，规避 LangChain / Chroma 兼容滞后。**业务库为 `ecn_radar`**：2026-11-13 已清理同名旧项目残留，旧库 12 张表移入 `ecn_radar_archive` 并双份备份，工作库只保留本项目 6 张表。`chromadb` / `langchain` / `mcp` 到 D3 若仍未安装，由 AI 负责安装（本人已授权）。
 
 ## 目录与六大组件
 
@@ -45,9 +45,9 @@ MySQL 8.0.33 已装于 `D:/mysql-8.0.33-winx64`；系统 Python 为 3.15，本�
 uv run python .workbuddy/hooks/selftest.py
 ```
 
-8 类用例覆盖：改写 BOM / 自动发布 / 安全件代签 / 文档放行 / 高危结构变更语句 / 正常代码 / 文档里描述高危语句放行 / 命令夹带绕过，预期退出码 `2 / 2 / 2 / 0 / 2 / 0 / 0 / 2`。
+9 类用例覆盖：改写 BOM / 自动发布 / 安全件代签 / 文档放行 / 高危结构变更语句 / 正常代码 / 文档里描述高危语句放行 / 命令夹带绕过 / 跨库表迁移被拦，预期退出码 `2 / 2 / 2 / 0 / 2 / 0 / 0 / 2 / 2`。
 
-载荷统一放在 `.workbuddy/hooks/selftest_cases.json`，命令行保持干净。旧版把载荷内联在命令里，既会被钩子自身误拦，又因为「命令含钩子文件名就整体放行」形成绕过通道；这两处已在 D2 第二轮反馈循环里修掉，末两条用例是回归断言。钩子只对代码文件（`.py/.ts/.tsx/.vue/.js/.sql`）与命令生效，文档与 JSON 载荷里描述红线不拦；Windows 上走 Git Bash，脚本用纯标准库 Python。
+载荷统一放在 `.workbuddy/hooks/selftest_cases.json`，命令行保持干净。旧版把载荷内联在命令里，既会被钩子自身误拦，又因为「命令含钩子文件名就整体放行」形成绕过通道；这两处已在 D2 第二轮反馈循环里修掉；末三条用例是回归断言（第三条覆盖 2026-11-13 补进的 `RENAME TABLE` 结构变更）。钩子只对代码文件（`.py/.ts/.tsx/.vue/.js/.sql`）与命令生效，文档与 JSON 载荷里描述红线不拦；Windows 上走 Git Bash，脚本用纯标准库 Python。
 
 ## 结课验收清单（对着打勾）
 
@@ -57,7 +57,7 @@ uv run python .workbuddy/hooks/selftest.py
 - [ ] 5 个智能体（A1–A5）各有流程图，节点作用标注清楚，视频里逐个讲
 - [ ] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具
 - [ ] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（服务端约束已强制，阈值与评估在 D4 / D6）
-- [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危 SQL 拦截（D2 护栏自测 8/8）
+- [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危结构变更拦截（护栏自测 9/9，含 `RENAME TABLE`）
 - [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（D2 第二轮反馈循环，43/43 → 64/64）
 - [ ] 90 秒演示路径本机走通；评估三行数字均为实测
 - [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志
