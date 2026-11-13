@@ -4,11 +4,11 @@ import { getToken } from '@/stores/auth'
 // 恰好 5 个页面路由，不新增第 6 个（抽屉 / 对话框不算页面）。
 const routes: RouteRecordRaw[] = [
   { path: '/', redirect: '/ecn' },
-  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue') },
-  { path: '/ecn', name: 'ecn', component: () => import('@/views/EcnView.vue') },
-  { path: '/impact', name: 'impact', component: () => import('@/views/ImpactView.vue') },
-  { path: '/signoff', name: 'signoff', component: () => import('@/views/SignoffView.vue') },
-  { path: '/changelog', name: 'changelog', component: () => import('@/views/ChangeLogView.vue') },
+  { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { title: '登录 / 注册' } },
+  { path: '/ecn', name: 'ecn', component: () => import('@/views/EcnView.vue'), meta: { title: 'ECN 录入' } },
+  { path: '/impact', name: 'impact', component: () => import('@/views/ImpactView.vue'), meta: { title: '影响项核对' } },
+  { path: '/signoff', name: 'signoff', component: () => import('@/views/SignoffView.vue'), meta: { title: '会签' } },
+  { path: '/changelog', name: 'changelog', component: () => import('@/views/ChangeLogView.vue'), meta: { title: '变更台账' } },
   { path: '/:pathMatch(.*)*', redirect: '/ecn' },
 ]
 

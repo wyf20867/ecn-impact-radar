@@ -1,92 +1,113 @@
 <template>
   <div class="page">
-    <h2>会签</h2>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">会签</h1>
+        <p class="page-sub">四方顺序：工艺 → 质量 → 采购 → 车间；安全件须质量部本人签，管理员不得代签。</p>
+      </div>
+    </div>
 
-    <el-alert type="warning" :closable="false" show-icon class="block"
-      title="会签顺序：工艺 → 质量 → 采购 → 车间；四方最新有效会签全为确认才进入 signed。安全件须质量部本人签，管理员不得代签。" />
-    <el-alert type="info" :closable="false" show-icon class="block"
-      title="signoff 是 append-only 留痕表：每次确认 / 驳回都新增一行，历史行不可改写。" />
+    <div class="soft-alert warning">
+      <el-icon class="sa-ico"><Warning /></el-icon>
+      <span>会签顺序：工艺 → 质量 → 采购 → 车间；四方最新有效会签全为确认才进入 signed。安全件须质量部本人签，管理员不得代签。</span>
+    </div>
+    <div class="soft-alert info" style="margin-top: 0">
+      <el-icon class="sa-ico"><InfoFilled /></el-icon>
+      <span>signoff 是 append-only 留痕表：每次确认 / 驳回都新增一行，历史行不可改写。</span>
+    </div>
 
-    <!-- 待签 ECN 列表 -->
-    <el-form :inline="true" class="filter-bar" @submit.prevent>
-      <el-form-item label="列表">
+    <div class="card card-pad">
+      <div class="toolbar">
         <el-switch v-model="showOnlyPending" active-text="仅看待签" inactive-text="全部 ECN" />
-      </el-form-item>
-      <el-form-item>
         <el-button @click="loadEcn">刷新</el-button>
-      </el-form-item>
-    </el-form>
-    <el-table :data="displayEcn" border stripe size="small" class="block" highlight-current-row
-      :row-class-name="rowClass" @row-click="selectEcn">
-      <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
-      <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
-      <el-table-column label="安全件" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
-            {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
-          </el-tag>
+      </div>
+      <el-table :data="displayEcn" border stripe size="small" highlight-current-row
+        :row-class-name="rowClass" @row-click="selectEcn">
+        <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
+        <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
+        <el-table-column label="安全件" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
+              {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="130">
+          <template #default="{ row }">
+            <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="100">
+          <template #default="{ row }">
+            <el-button size="small" type="primary" link @click.stop="selectEcn(row)">查看会签</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <div class="empty">暂无 ECN；切到「全部 ECN」查看非待签主单。</div>
         </template>
-      </el-table-column>
-      <el-table-column label="状态" width="130">
-        <template #default="{ row }">
-          <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column label="操作" width="100">
-        <template #default="{ row }">
-          <el-button size="small" type="primary" link @click.stop="selectEcn(row)">查看会签</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      </el-table>
+    </div>
 
     <template v-if="currentEcn">
-      <el-divider content-position="left">{{ currentEcn.ecn_no }} · 四方会签状态</el-divider>
+      <div class="card card-pad" style="margin-top: 16px">
+        <div class="section-title">{{ currentEcn.ecn_no }} · 四方会签状态</div>
+        <div class="grid grid-4">
+          <div v-for="cell in roleCells" :key="cell.role" class="card kpi" :class="kpiClass(cell.status)">
+            <div class="accent"></div>
+            <div class="label">{{ cell.label }}</div>
+            <div class="status-line">
+              <el-tag :type="signoffStatusTagType(cell.status)" size="small">{{ signoffStatusLabel(cell.status) }}</el-tag>
+            </div>
+            <div class="approver">{{ cell.approver || '尚未签' }}</div>
+          </div>
+        </div>
 
-      <!-- 四方会签状态一览：每个角色取最新一条非 pending 的有效会签 -->
-      <el-descriptions :column="4" border class="block" title="各角色最新有效会签">
-        <el-descriptions-item v-for="cell in roleCells" :key="cell.role" :label="cell.label">
-          <el-tag :type="signoffStatusTagType(cell.status)" size="small">{{ signoffStatusLabel(cell.status) }}</el-tag>
-          <div class="tip">{{ cell.approver || '尚未签' }}</div>
-        </el-descriptions-item>
-      </el-descriptions>
+        <div v-if="isAdmin" class="soft-alert danger" style="margin-top: 16px; margin-bottom: 0">
+          <el-icon class="sa-ico"><CircleCloseFilled /></el-icon>
+          <span>管理员不得代签：会签只能由对应角色本人提交，后端对 ADMIN 一律 403 拒绝。</span>
+        </div>
+        <div v-else-if="currentEcn.status === 'draft'" class="soft-alert warning" style="margin-top: 16px; margin-bottom: 0">
+          <el-icon class="sa-ico"><Warning /></el-icon>
+          <span>清单已退回草稿：工艺员可重算影响清单并再次提交会签。</span>
+        </div>
+        <div v-else-if="currentEcn.status !== 'pending'" class="soft-alert info" style="margin-top: 16px; margin-bottom: 0">
+          <el-icon class="sa-ico"><InfoFilled /></el-icon>
+          <span>仅待签（pending）状态可会签，当前状态不可提交意见。</span>
+        </div>
 
-      <el-alert v-if="isAdmin" type="error" :closable="false" show-icon class="block"
-        title="管理员不得代签：会签只能由对应角色本人提交，后端对 ADMIN 一律 403 拒绝。" />
-      <el-alert v-if="currentEcn.status === 'draft'" type="warning" :closable="false" show-icon class="block"
-        title="清单已退回草稿：工艺员可重算影响清单并再次提交会签。" />
-      <el-alert v-if="!isAdmin && currentEcn.status !== 'pending'" type="info" :closable="false" class="block"
-        title="仅待签（pending）状态可会签，当前状态不可提交意见。" />
+        <div class="block" style="margin-top: 16px; margin-bottom: 0">
+          <el-form @submit.prevent>
+            <el-form-item label="会签意见">
+              <el-input v-model="opinion" type="textarea" :rows="2" placeholder="填写确认或驳回理由（写入 append-only 留痕）" />
+            </el-form-item>
+            <el-form-item style="margin-bottom: 0">
+              <el-button type="success" :loading="signing" :disabled="!canSign" @click="doSign('approve')">确认</el-button>
+              <el-button type="danger" :loading="signing" :disabled="!canSign" @click="doSign('reject')">驳回</el-button>
+              <span class="tip" style="margin-left: 12px">当前登录角色：{{ roleLabel(currentRole) }}（{{ currentRole }}）</span>
+            </el-form-item>
+          </el-form>
+        </div>
+      </div>
 
-      <!-- 确认 / 驳回：role 取当前登录用户角色，带意见输入 -->
-      <el-form class="block" @submit.prevent>
-        <el-form-item label="会签意见">
-          <el-input v-model="opinion" type="textarea" :rows="2" placeholder="填写确认或驳回理由（写入 append-only 留痕）" />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="success" :loading="signing" :disabled="!canSign" @click="doSign('approve')">确认</el-button>
-          <el-button type="danger" :loading="signing" :disabled="!canSign" @click="doSign('reject')">驳回</el-button>
-          <span class="tip" style="margin-left: 12px">当前登录角色：{{ roleLabel(currentRole) }}（{{ currentRole }}）</span>
-        </el-form-item>
-      </el-form>
-
-      <!-- append-only 历史留痕 -->
-      <el-divider content-position="left">历史留痕（append-only，历史行不可改写）</el-divider>
-      <el-timeline v-if="orderedSignoffs.length">
-        <el-timeline-item v-for="s in orderedSignoffs" :key="s.id" :timestamp="formatTime(s.signed_at)"
-          placement="top" :type="s.status === 'approved' ? 'success' : s.status === 'rejected' ? 'danger' : 'info'">
-          <el-card>
-            <p style="margin: 0 0 6px">
-              <b>{{ roleLabel(s.role) }}（{{ s.role }}）</b>
-              · {{ s.approver || '系统占位，尚未签' }}
-              <el-tag :type="signoffStatusTagType(s.status)" size="small" style="margin-left: 6px">
-                {{ signoffStatusLabel(s.status) }}
-              </el-tag>
-            </p>
-            <p class="tip" style="margin: 0">意见：{{ s.opinion || '—' }}</p>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
-      <el-empty v-else description="暂无会签留痕" :image-size="80" />
+      <div class="card card-pad" style="margin-top: 16px">
+        <div class="section-title">历史留痕 <small>append-only，历史行不可改写</small></div>
+        <el-timeline v-if="orderedSignoffs.length">
+          <el-timeline-item v-for="s in orderedSignoffs" :key="s.id" :timestamp="formatTime(s.signed_at)"
+            placement="top" :type="s.status === 'approved' ? 'success' : s.status === 'rejected' ? 'danger' : 'info'">
+            <div class="card card-pad" style="padding: 12px 14px; box-shadow: none">
+              <p style="margin: 0 0 6px">
+                <b>{{ roleLabel(s.role) }}（{{ s.role }}）</b>
+                · {{ s.approver || '系统占位，尚未签' }}
+                <el-tag :type="signoffStatusTagType(s.status)" size="small" style="margin-left: 6px">
+                  {{ signoffStatusLabel(s.status) }}
+                </el-tag>
+              </p>
+              <p class="tip" style="margin: 0">意见：{{ s.opinion || '—' }}</p>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="暂无会签留痕" :image-size="80" />
+      </div>
     </template>
     <el-empty v-else description="请从上方列表选择一个 ECN" :image-size="80" />
   </div>
@@ -96,6 +117,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { Warning, InfoFilled, CircleCloseFilled } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
 import {
@@ -136,6 +158,13 @@ const roleCells = computed(() => SIGNOFF_ORDER.map((role) => {
     approver: rec?.approver ?? '',
   }
 }))
+
+function kpiClass(status: string): string {
+  if (status === 'approved') return 'success'
+  if (status === 'rejected') return 'danger'
+  return ''
+}
+
 const orderedSignoffs = computed(() => signoffs.value.slice().sort((a, b) => a.id - b.id))
 
 function rowClass({ row }: { row: Ecn }): string {
@@ -204,4 +233,5 @@ async function doSign(action: SignoffAction): Promise<void> {
 
 <style scoped>
 :deep(.selected-row) { background: #ecf5ff; }
+.block { margin-bottom: 16px; }
 </style>

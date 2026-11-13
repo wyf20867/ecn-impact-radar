@@ -1,61 +1,75 @@
 <template>
   <div class="page">
-    <h2>变更台账</h2>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">变更台账</h1>
+        <p class="page-sub">登记换版、通知车间，并由人点击触发发布；发布后状态不可逆。</p>
+      </div>
+    </div>
 
-    <el-alert type="warning" :closable="false" show-icon class="block"
-      title="发布必须由人点击触发：系统不会定时或后台发布；安全件须质量部本人签，缺签登记台账会被后端 1008 拒绝。" />
+    <div class="soft-alert warning">
+      <el-icon class="sa-ico"><Warning /></el-icon>
+      <span>发布必须由人点击触发：系统不会定时或后台发布；安全件须质量部本人签，缺签登记台账会被后端 1008 拒绝。</span>
+    </div>
 
-    <el-form :inline="true" class="filter-bar" @submit.prevent>
-      <el-form-item label="选择 ECN">
+    <div class="card card-pad">
+      <div class="toolbar">
         <el-select v-model="selectedId" placeholder="请选择 ECN" filterable style="width: 360px" @change="onEcnChange">
           <el-option v-for="e in ecnOptions" :key="e.id"
             :label="`${e.ecn_no} | ${e.part_no ?? ''} | ${statusLabel(e.status)}`" :value="e.id" />
         </el-select>
-      </el-form-item>
-      <el-form-item>
+        <span style="flex: 1" />
         <el-button v-if="canLog" type="primary" @click="openLog">登记台账</el-button>
         <el-button v-if="canPublish" type="danger" @click="onPublish">人工发布</el-button>
-      </el-form-item>
-    </el-form>
+      </div>
 
-    <template v-if="currentEcn">
-      <el-alert v-if="currentEcn.safety_flag === 1" type="error" :closable="false" class="block"
-        title="安全件：缺质量部本人已批准会签时，登记台账会被后端以 1008 拒绝；系统不得代签。" />
+      <template v-if="currentEcn">
+        <div v-if="currentEcn.safety_flag === 1" class="soft-alert danger" style="margin-top: 0">
+          <el-icon class="sa-ico"><CircleCloseFilled /></el-icon>
+          <span>安全件：缺质量部本人已批准会签时，登记台账会被后端以 1008 拒绝；系统不得代签。</span>
+        </div>
 
-      <el-descriptions :column="3" border class="block" title="当前 ECN 状态">
-        <el-descriptions-item label="状态">
-          <el-tag :type="statusTagType(currentEcn.status)">{{ statusLabel(currentEcn.status) }}</el-tag>
-        </el-descriptions-item>
-        <el-descriptions-item label="零件版本">{{ currentEcn.part_version || '—' }}</el-descriptions-item>
-        <el-descriptions-item label="发布时刻">{{ formatTime(publishedAt) }}</el-descriptions-item>
-        <el-descriptions-item label="变更摘要" :span="3">{{ currentEcn.summary || '—' }}</el-descriptions-item>
-      </el-descriptions>
+        <div class="card card-pad" style="margin-bottom: 16px">
+          <div class="section-title">当前 ECN 状态</div>
+          <el-descriptions :column="3" border>
+            <el-descriptions-item label="状态">
+              <el-tag :type="statusTagType(currentEcn.status)">{{ statusLabel(currentEcn.status) }}</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="零件版本">{{ currentEcn.part_version || '—' }}</el-descriptions-item>
+            <el-descriptions-item label="发布时刻">{{ formatTime(publishedAt) }}</el-descriptions-item>
+            <el-descriptions-item label="变更摘要" :span="3">{{ currentEcn.summary || '—' }}</el-descriptions-item>
+          </el-descriptions>
+        </div>
 
-      <!-- 换版展示：每条台账的 A → B 版本变更、通知状态、操作人、发布时刻 -->
-      <el-divider content-position="left">台账与换版记录</el-divider>
-      <el-timeline v-if="logs.length">
-        <el-timeline-item v-for="log in logs" :key="log.id" :timestamp="formatTime(log.published_at)"
-          placement="top" type="primary">
-          <el-card>
-            <h4 style="margin: 0 0 10px">
-              版本变更 {{ log.from_version || '—' }} → {{ log.to_version || '—' }}
-            </h4>
-            <el-descriptions :column="2" border size="small">
-              <el-descriptions-item label="动作">{{ log.action || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="通知车间换版">
-                <el-tag :type="log.workshop_notified === 1 ? 'success' : 'info'" size="small">
-                  {{ log.workshop_notified === 1 ? '已通知换版' : '未通知' }}
-                </el-tag>
-              </el-descriptions-item>
-              <el-descriptions-item label="操作人">{{ log.operator || '—' }}</el-descriptions-item>
-              <el-descriptions-item label="发布时刻">{{ formatTime(log.published_at) }}</el-descriptions-item>
-            </el-descriptions>
-          </el-card>
-        </el-timeline-item>
-      </el-timeline>
-      <el-empty v-else description="暂无台账记录（提交会签 / 登记台账后会在此留痕）" :image-size="80" />
-    </template>
-    <el-empty v-else description="请选择一个 ECN" :image-size="80" />
+        <!-- 换版展示：每条台账的 A → B 版本变更、通知状态、操作人、发布时刻 -->
+        <div class="section-title">台账与换版记录</div>
+        <el-timeline v-if="logs.length">
+          <el-timeline-item v-for="log in logs" :key="log.id" :timestamp="formatTime(log.published_at)"
+            placement="top" :type="log.published_at ? 'success' : 'primary'">
+            <div class="card card-pad" style="padding: 14px 16px; box-shadow: none">
+              <h4 style="margin: 0 0 10px">
+                版本变更
+                <span class="ver ver-from">{{ log.from_version || '—' }}</span>
+                <el-icon class="ver-arrow"><Right /></el-icon>
+                <span class="ver ver-to">{{ log.to_version || '—' }}</span>
+              </h4>
+              <el-descriptions :column="2" border size="small">
+                <el-descriptions-item label="动作">{{ log.action || '—' }}</el-descriptions-item>
+                <el-descriptions-item label="通知车间换版">
+                  <el-tag :type="log.workshop_notified === 1 ? 'success' : 'info'" size="small">
+                    {{ log.workshop_notified === 1 ? '已通知换版' : '未通知' }}
+                  </el-tag>
+                </el-descriptions-item>
+                <el-descriptions-item label="操作人">{{ log.operator || '—' }}</el-descriptions-item>
+                <el-descriptions-item label="发布时刻">{{ formatTime(log.published_at) }}</el-descriptions-item>
+              </el-descriptions>
+            </div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="暂无台账记录（提交会签 / 登记台账后会在此留痕）" :image-size="80" />
+      </template>
+      <el-empty v-else description="请选择一个 ECN" :image-size="80" />
+    </div>
 
     <!-- 登记台账弹窗：signed → logged -->
     <el-dialog v-model="dialogVisible" title="登记台账" width="520px">
@@ -80,6 +94,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { Warning, CircleCloseFilled, Right } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
 import { statusLabel, statusTagType, formatTime } from '@/labels'
@@ -204,3 +219,10 @@ async function onPublish(): Promise<void> {
   }
 }
 </script>
+
+<style scoped>
+.ver { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; }
+.ver-from { background: #f1f5f9; color: #475467; }
+.ver-to { background: #e8f1ff; color: var(--brand); }
+.ver-arrow { color: var(--muted); margin: 0 4px; transform: translateY(2px); }
+</style>

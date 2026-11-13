@@ -1,64 +1,83 @@
 <template>
   <div class="page">
-    <h2>影响项核对</h2>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">影响项核对</h1>
+        <p class="page-sub">召回优先：宁可多列，不能漏列停线；依据须「文件 + 页码」可回链。</p>
+      </div>
+    </div>
 
-    <!-- 顶部醒目提示：错误容忍口径 + 必列类型 + 人工确认点 -->
-    <el-alert type="error" :closable="false" show-icon class="block"
-      title="漏列不可接受、误列可接受：阈值往「多列」偏，宁可多问一句，不能漏列停线" />
-    <el-alert type="warning" :closable="false" show-icon class="block"
-      title="BOM 节点 + 作业指导书必须列：提交会签前后端会强制校验，缺一即拒绝（1003）" />
-    <el-alert type="info" :closable="false" show-icon class="block"
-      title="人工确认点在提交会签之前：增删改与依据回链都在此页完成，提交后清单锁定" />
+    <!-- 三条红线提示：soft-alert 彩色 callout（漏列=红 / 必列=橙 / 人工确认点=蓝），不再三个并列大 alert -->
+    <div class="soft-alert danger">
+      <el-icon class="sa-ico"><WarningFilled /></el-icon>
+      <span><b>漏列不可接受、误列可接受：</b>阈值往「多列」偏，宁可多问一句，不能漏列停线。</span>
+    </div>
+    <div class="soft-alert warning">
+      <el-icon class="sa-ico"><Warning /></el-icon>
+      <span><b>BOM 节点 + 作业指导书必须列：</b>提交会签前后端会强制校验，缺一即拒绝（1003）。</span>
+    </div>
+    <div class="soft-alert info">
+      <el-icon class="sa-ico"><EditPen /></el-icon>
+      <span><b>人工确认点在提交会签之前：</b>增删改与依据回链都在此页完成，提交后清单锁定。</span>
+    </div>
 
-    <el-form :inline="true" class="filter-bar" @submit.prevent>
-      <el-form-item label="选择 ECN">
+    <div class="card card-pad">
+      <div class="toolbar">
         <el-select v-model="selectedId" placeholder="请选择 ECN" filterable style="width: 360px" @change="onEcnChange">
           <el-option v-for="e in ecnOptions" :key="e.id"
             :label="`${e.ecn_no} | ${e.part_no ?? ''} | ${statusLabel(e.status)}`" :value="e.id" />
         </el-select>
-      </el-form-item>
-      <el-form-item v-if="currentEcn">
-        <el-tag :type="statusTagType(currentEcn.status)">{{ statusLabel(currentEcn.status) }}</el-tag>
-        <el-tag v-if="currentEcn.safety_flag === 1" type="danger" style="margin-left: 8px">安全件</el-tag>
-      </el-form-item>
-      <el-form-item>
+        <template v-if="currentEcn">
+          <el-tag :type="statusTagType(currentEcn.status)">{{ statusLabel(currentEcn.status) }}</el-tag>
+          <el-tag v-if="currentEcn.safety_flag === 1" type="danger">安全件</el-tag>
+        </template>
+        <span style="flex: 1" />
         <el-button v-if="canWrite" type="success" @click="openCreate">新增影响项</el-button>
         <el-button v-if="canSubmit" type="primary" @click="onSubmitForSign">提交会签</el-button>
-      </el-form-item>
-    </el-form>
+      </div>
 
-    <el-alert v-if="!canWrite && currentEcn" type="info" :closable="false" class="block"
-      title="清单只读：仅工艺员（ENGINEER）在草稿（draft）状态可增删改 / 回填影响项" />
+      <div v-if="!canWrite && currentEcn" class="soft-alert info" style="margin-top: 0">
+        <el-icon class="sa-ico"><InfoFilled /></el-icon>
+        <span>清单只读：仅工艺员（ENGINEER）在草稿（draft）状态可增删改 / 回填影响项。</span>
+      </div>
 
-    <el-descriptions v-if="currentEcn" :column="3" border class="block" title="ECN 要点">
-      <el-descriptions-item label="ECN 编号">{{ currentEcn.ecn_no }}</el-descriptions-item>
-      <el-descriptions-item label="标题">{{ currentEcn.title }}</el-descriptions-item>
-      <el-descriptions-item label="零件号 / 版本">{{ currentEcn.part_no }} / {{ currentEcn.part_version }}</el-descriptions-item>
-      <el-descriptions-item label="变更摘要" :span="3">{{ currentEcn.summary || '—' }}</el-descriptions-item>
-    </el-descriptions>
+      <!-- ECN 要点卡片化 -->
+      <div v-if="currentEcn" class="card card-pad ecn-card">
+        <div class="section-title">ECN 要点</div>
+        <el-descriptions :column="3" border>
+          <el-descriptions-item label="ECN 编号">{{ currentEcn.ecn_no }}</el-descriptions-item>
+          <el-descriptions-item label="标题">{{ currentEcn.title }}</el-descriptions-item>
+          <el-descriptions-item label="零件号 / 版本">{{ currentEcn.part_no }} / {{ currentEcn.part_version }}</el-descriptions-item>
+          <el-descriptions-item label="变更摘要" :span="3">{{ currentEcn.summary || '—' }}</el-descriptions-item>
+        </el-descriptions>
+      </div>
 
-    <el-table :data="items" v-loading="loading" border stripe>
-      <el-table-column label="对象类型" width="150">
-        <template #default="{ row }">{{ objectTypeLabel(row.object_type) }}</template>
-      </el-table-column>
-      <el-table-column prop="object_ref" label="影响对象" min-width="150" />
-      <el-table-column prop="evidence_file" label="依据文件" min-width="150" />
-      <el-table-column prop="evidence_page" label="页码" width="80" />
-      <el-table-column prop="evidence_bom_row" label="BOM 行号(补充)" width="130" />
-      <el-table-column prop="source" label="来源" width="90" />
-      <el-table-column label="状态" width="100">
-        <template #default="{ row }">{{ itemStatusLabel(row.status) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="290" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" @click="openDrawer(row)">查看依据</el-button>
-          <el-button v-if="canWrite" size="small" type="primary" @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="canWrite" size="small" type="danger" @click="onDelete(row)">删除</el-button>
+      <el-table :data="items" v-loading="loading" border stripe>
+        <el-table-column label="对象类型" width="150">
+          <template #default="{ row }">{{ objectTypeLabel(row.object_type) }}</template>
+        </el-table-column>
+        <el-table-column prop="object_ref" label="影响对象" min-width="150" />
+        <el-table-column prop="evidence_file" label="依据文件" min-width="150" />
+        <el-table-column prop="evidence_page" label="页码" width="80" />
+        <el-table-column prop="evidence_bom_row" label="BOM 行号(补充)" width="130" />
+        <el-table-column prop="source" label="来源" width="90" />
+        <el-table-column label="状态" width="100">
+          <template #default="{ row }">{{ itemStatusLabel(row.status) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="290" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" @click="openDrawer(row)">查看依据</el-button>
+            <el-button v-if="canWrite" size="small" type="primary" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="canWrite" size="small" type="danger" @click="onDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <div class="empty">该 ECN 暂无影响项，点击「新增影响项」开始核对。</div>
         </template>
-      </el-table-column>
-    </el-table>
-    <el-pagination class="pager" background layout="total, prev, pager, next"
-      :total="itemTotal" v-model:current-page="itemPage" :page-size="itemPageSize" @current-change="fetchItems" />
+      </el-table>
+      <el-pagination class="pager" background layout="total, prev, pager, next"
+        :total="itemTotal" v-model:current-page="itemPage" :page-size="itemPageSize" @current-change="fetchItems" />
+    </div>
 
     <!-- 增删改弹窗：表单校验强制 object_type / object_ref / evidence_file / evidence_page -->
     <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增影响项' : '编辑影响项'" width="560px">
@@ -82,51 +101,60 @@
 
     <!-- 依据回链抽屉：显示该行 evidence_file + page，检索命中 → 预览原文 → 人工回填依据 -->
     <el-drawer v-model="drawerVisible" title="依据回链 · 本地复现用模拟数据" size="52%">
-      <el-alert type="info" :closable="false" class="block"
-        title="依据来自只读文档索引（PLM 只读）；文件 + 页码即为有效依据，BOM 行号只作补充定位。" />
+      <div class="soft-alert info" style="margin-top: 0">
+        <el-icon class="sa-ico"><InfoFilled /></el-icon>
+        <span>依据来自只读文档索引（PLM 只读）；文件 + 页码即为有效依据，BOM 行号只作补充定位。</span>
+      </div>
       <template v-if="currentRow">
-        <el-descriptions :column="2" border class="block" title="当前影响项的依据出处">
-          <el-descriptions-item label="依据文件">{{ currentRow.evidence_file || '（空）' }}</el-descriptions-item>
-          <el-descriptions-item label="页码">{{ currentRow.evidence_page || '（空）' }}</el-descriptions-item>
-          <el-descriptions-item label="影响对象">{{ currentRow.object_ref }}</el-descriptions-item>
-          <el-descriptions-item label="对象类型">{{ objectTypeLabel(currentRow.object_type) }}</el-descriptions-item>
-        </el-descriptions>
+        <div class="card card-pad" style="margin-bottom: 14px">
+          <div class="section-title">当前影响项的依据出处</div>
+          <el-descriptions :column="2" border size="small">
+            <el-descriptions-item label="依据文件">{{ currentRow.evidence_file || '（空）' }}</el-descriptions-item>
+            <el-descriptions-item label="页码">{{ currentRow.evidence_page || '（空）' }}</el-descriptions-item>
+            <el-descriptions-item label="影响对象">{{ currentRow.object_ref }}</el-descriptions-item>
+            <el-descriptions-item label="对象类型">{{ objectTypeLabel(currentRow.object_type) }}</el-descriptions-item>
+          </el-descriptions>
+        </div>
 
-        <el-form :inline="true" @submit.prevent="runSearch">
-          <el-form-item label="检索关键词">
-            <el-input v-model="q" style="width: 280px" placeholder="文件名 / 对象号 / 零件号" />
-          </el-form-item>
-          <el-form-item><el-button type="primary" :loading="searching" @click="runSearch">检索</el-button></el-form-item>
-        </el-form>
+        <div class="toolbar" style="margin-bottom: 12px">
+          <el-input v-model="q" style="width: 280px" placeholder="文件名 / 对象号 / 零件号" @keyup.enter="runSearch" />
+          <el-button type="primary" :loading="searching" @click="runSearch">检索</el-button>
+        </div>
         <p class="tip">检索走 MCP doc_search（真实 RAG，/docs/search），命中按 file_name / page 列出；「查看原文」调 /docs/preview，依据须在 doc_index 登记，否则 404。</p>
-        <el-alert v-if="widened" type="warning" :closable="false" class="block"
-          title="已放宽到零件号兜底检索（召回优先、宁可多列）" />
+        <div v-if="widened" class="soft-alert warning" style="margin-top: 10px">
+          <el-icon class="sa-ico"><Warning /></el-icon>
+          <span>已放宽到零件号兜底检索（召回优先、宁可多列）。</span>
+        </div>
 
-        <el-table v-if="hits.length" :data="hits" border size="small" class="block" highlight-current-row @row-click="onHitClick">
-          <el-table-column prop="file_name" label="文件名" min-width="150" />
-          <el-table-column prop="page" label="页码" width="70" />
-          <el-table-column prop="doc_version" label="版本" width="90" />
-          <el-table-column prop="score" label="相关度" width="90" />
-          <el-table-column label="操作" width="120">
-            <template #default="{ row }">
-              <el-button size="small" type="primary" link @click.stop="onPreview(row)">查看原文</el-button>
-            </template>
-          </el-table-column>
-        </el-table>
+        <div class="card card-pad" v-if="hits.length" style="margin-bottom: 14px; padding: 8px">
+          <el-table :data="hits" border size="small" highlight-current-row @row-click="onHitClick">
+            <el-table-column prop="file_name" label="文件名" min-width="150" />
+            <el-table-column prop="page" label="页码" width="70" />
+            <el-table-column prop="doc_version" label="版本" width="90" />
+            <el-table-column prop="score" label="相关度" width="90" />
+            <el-table-column label="操作" width="120">
+              <template #default="{ row }">
+                <el-button size="small" type="primary" link @click.stop="onPreview(row)">查看原文</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
         <el-empty v-else description="无命中或依据出处未在 doc_index 登记，可人工核对后用命中回填" :image-size="80" />
 
-        <div v-if="preview" class="block">
-          <el-divider>该页原文（模拟）</el-divider>
-          <el-descriptions :column="2" border size="small" class="block">
+        <div v-if="preview" class="card card-pad" style="margin-bottom: 14px">
+          <div class="section-title">该页原文（模拟）</div>
+          <el-descriptions :column="2" border size="small" style="margin-bottom: 10px">
             <el-descriptions-item label="文件">{{ preview.file_name }}</el-descriptions-item>
             <el-descriptions-item label="页码">{{ preview.page }}</el-descriptions-item>
             <el-descriptions-item label="文档类型">{{ preview.doc_type || '—' }}</el-descriptions-item>
             <el-descriptions-item label="零件号/版本">{{ preview.part_no || '—' }} / {{ preview.doc_version || '—' }}</el-descriptions-item>
           </el-descriptions>
-          <pre class="preview-text">{{ preview.text }}</pre>
+          <pre class="preview-text mono">{{ preview.text }}</pre>
           <p class="tip">simulated = {{ String(preview.simulated) }}，本页为本地复现用模拟数据，无真实 PDF。</p>
-          <el-button type="success" :loading="backfilling" :disabled="!selectedHit || !canWrite" @click="backfill">用该命中回填依据</el-button>
-          <span v-if="!canWrite" class="tip" style="margin-left: 8px">仅草稿态工艺员可回填</span>
+          <div class="block" style="margin-bottom: 0">
+            <el-button type="success" :loading="backfilling" :disabled="!selectedHit || !canWrite" @click="backfill">用该命中回填依据</el-button>
+            <span v-if="!canWrite" class="tip" style="margin-left: 8px">仅草稿态工艺员可回填</span>
+          </div>
         </div>
       </template>
     </el-drawer>
@@ -137,6 +165,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { WarningFilled, Warning, InfoFilled, EditPen } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
 import {
@@ -411,3 +440,14 @@ async function backfill(): Promise<void> {
   }
 }
 </script>
+
+<style scoped>
+.pager { margin-top: 16px; justify-content: flex-end; }
+.ecn-card { margin-bottom: 16px; }
+.preview-text {
+  white-space: pre-wrap; word-break: break-all; background: #f5f7fa;
+  padding: 12px; border-radius: 6px; max-height: 260px; overflow: auto;
+  font-size: 12px; line-height: 1.7; margin: 0;
+}
+.block { margin-bottom: 16px; }
+</style>

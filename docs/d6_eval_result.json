@@ -1,0 +1,427 @@
+{
+  "generated_at": "2026-11-13 18:47:13",
+  "rag": {
+    "cases": [
+      {
+        "query": "密封圈 压装 作业",
+        "expected": "WI-DEMO-PART-001-A.pdf #P12",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-B.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "导向销 拧紧扭矩 35",
+        "expected": "WI-DEMO-PART-001-A.pdf #P12-13",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12-13",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-DEMO-PART-001-A.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "密封圈 压装顺序 扭矩上限",
+        "expected": "WI-DEMO-PART-001-B.pdf #P12",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-DEMO-PART-001-B.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "WI-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "安全件 焊接 质量部 会签",
+        "expected": "WI-DEMO-PART-002-B.pdf #P8",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P8",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-DEMO-PART-002-B.pdf",
+          "CN-DEMO-PART-002-SAFETY.pdf",
+          "PC-OP70-WELDING.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "制动钳体 装配 点检表",
+        "expected": "SOP-GENERAL-ASSEMBLY.pdf #P5",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P5",
+        "hit_rank": 1,
+        "top5_files": [
+          "SOP-GENERAL-ASSEMBLY.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-B.pdf",
+          "GL-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "OP20 密封圈 压装 工序卡",
+        "expected": "PC-DEMO-PART-001-A.pdf #P3",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P3",
+        "hit_rank": 2,
+        "top5_files": [
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "总成 气密测试",
+        "expected": "PC-DEMO-PART-001-A.pdf #P4",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P4",
+        "hit_rank": 1,
+        "top5_files": [
+          "PC-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-B.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "WI-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "扭矩扳手 气密检具 校准",
+        "expected": "GL-DEMO-PART-001-A.pdf #P1",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "GL-COMMON-GAUGE.pdf",
+          "PC-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "检具 换版 扭矩扳手 设定值",
+        "expected": "GL-DEMO-PART-001-A.pdf #P2",
+        "hit": true,
+        "page_exact": false,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "GL-COMMON-GAUGE.pdf"
+        ]
+      },
+      {
+        "query": "通规 尺寸抽检",
+        "expected": "GL-COMMON-GAUGE.pdf #P6",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P6",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-COMMON-GAUGE.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "GL-DEMO-PART-001-A.pdf"
+        ]
+      },
+      {
+        "query": "密封圈 材质 换版 更改说明",
+        "expected": "CN-DEMO-PART-001-A2B.pdf #P1",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-B.pdf"
+        ]
+      },
+      {
+        "query": "替代料 补列 人工映射",
+        "expected": "CN-DEMO-PART-001-A2B.pdf #P2",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P2",
+        "hit_rank": 1,
+        "top5_files": [
+          "CN-DEMO-PART-001-A2B.pdf",
+          "GL-DEMO-PART-001-A.pdf",
+          "GL-COMMON-GAUGE.pdf",
+          "PC-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf"
+        ]
+      },
+      {
+        "query": "卡钳装饰罩 卡扣 压合",
+        "expected": "WI-DEMO-PART-003-A.pdf #P7",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P7",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-DEMO-PART-003-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "WI-DEMO-PART-001-A.pdf",
+          "CN-DEMO-PART-001-A2B.pdf",
+          "PC-OP70-WELDING.pdf"
+        ]
+      }
+    ],
+    "total": 13,
+    "recall_at_5": 1.0,
+    "page_exact_rate": 0.9231,
+    "hit_count": 13,
+    "page_ok_count": 12
+  },
+  "end_to_end": {
+    "ecn_no": "ECN-D4-20261113184728947780",
+    "ecn_id": 199,
+    "final_status": "logged",
+    "llm_mode": "rule_fallback",
+    "predicted_total": 14,
+    "pred_bom_nodes": [
+      "DEMO-ASM-TOP",
+      "DEMO-PART-001-01",
+      "DEMO-PART-001-01R",
+      "DEMO-PART-001-02",
+      "DEMO-PART-001-02B",
+      "DEMO-PART-001-03",
+      "DEMO-PART-001/A",
+      "DEMO-PART-002",
+      "SAFE-BOM",
+      "SELFTEST-BOM-ONLY-7",
+      "SELFTEST-BOM-ONLY-8"
+    ],
+    "pred_evidence_docs": [
+      "PC_DEMO_001.pdf",
+      "WI-DEMO-PART-001-A.pdf",
+      "WI_DEMO_001.pdf"
+    ],
+    "bom_recall": 1.0,
+    "doc_recall": 0.1429,
+    "bom_hit": 4,
+    "doc_hit": 1,
+    "boundary_recall": "1/3",
+    "compile_seconds": 0.0,
+    "bom_detail": [
+      {
+        "ref": "DEMO-PART-001-01",
+        "boundary": false,
+        "note": "密封圈（变更子件）",
+        "hit": true
+      },
+      {
+        "ref": "DEMO-PART-001-01R",
+        "boundary": true,
+        "note": "替代料（边界③：快照未标注替代关系，易漏列）",
+        "hit": true
+      },
+      {
+        "ref": "DEMO-PART-001-02",
+        "boundary": false,
+        "note": "导向销（受影响子件）",
+        "hit": true
+      },
+      {
+        "ref": "DEMO-PART-001",
+        "boundary": false,
+        "note": "变更零件本体（A2 邻域刻意不含自身，预期漏列）",
+        "hit": true
+      }
+    ],
+    "doc_detail": [
+      {
+        "file": "WI-DEMO-PART-001-B.pdf",
+        "boundary": false,
+        "note": "作业指导书 B 版（换版对象）",
+        "hit": false
+      },
+      {
+        "file": "WI-DEMO-PART-001-A.pdf",
+        "boundary": false,
+        "note": "作业指导书 A 版（旧版，多列可接受）",
+        "hit": true
+      },
+      {
+        "file": "SOP-GENERAL-ASSEMBLY.pdf",
+        "boundary": true,
+        "note": "边界②：文件名不含零件号，正文才引用，易漏列",
+        "hit": false
+      },
+      {
+        "file": "PC-DEMO-PART-001-A.pdf",
+        "boundary": false,
+        "note": "工序卡 OP20 密封圈压装",
+        "hit": false
+      },
+      {
+        "file": "GL-DEMO-PART-001-A.pdf",
+        "boundary": false,
+        "note": "专用检具清单（扭矩扳手 G-205 等）",
+        "hit": false
+      },
+      {
+        "file": "GL-COMMON-GAUGE.pdf",
+        "boundary": true,
+        "note": "边界：通用检具多零件共用，易漏列",
+        "hit": false
+      },
+      {
+        "file": "CN-DEMO-PART-001-A2B.pdf",
+        "boundary": false,
+        "note": "工艺更改说明 A→B",
+        "hit": false
+      }
+    ],
+    "cleaned": false,
+    "cleaned_note": "该 ECN 已有 4 条会签留痕，按 append-only 口径不删除，请人工处理"
+  },
+  "rounds": {
+    "definition": "轮次 = change_log 中 action=提交会签 的次数（驳回重提会再 +1）",
+    "per_ecn": {
+      "SMOKE-5403b09b": 1,
+      "SMOKE-S-5403b09b": 1,
+      "SMOKE-R-5403b09b": 1,
+      "SMOKE-FLOW-5403b09b": 1,
+      "SMOKE-S2-5403b09b": 2,
+      "SMOKE-S3-5403b09b": 1,
+      "SMOKE-36849ef3": 1,
+      "SMOKE-S-36849ef3": 1,
+      "SMOKE-R-36849ef3": 1,
+      "SMOKE-FLOW-36849ef3": 1,
+      "SMOKE-S2-36849ef3": 2,
+      "SMOKE-S3-36849ef3": 1,
+      "SMOKE-db71c33e": 1,
+      "SMOKE-S-db71c33e": 1,
+      "SMOKE-R-db71c33e": 1,
+      "SMOKE-FLOW-db71c33e": 1,
+      "SMOKE-S2-db71c33e": 2,
+      "SMOKE-S3-db71c33e": 1,
+      "ECN-D4-20261113104535525380": 1,
+      "ECN-D4-20261113104539180196": 1,
+      "ECN-D4-20261113105139-full-2": 1,
+      "ECN-D4-20261113105139-nopub-3": 1,
+      "ECN-D4-20261113105139-safety-4": 1,
+      "ECN-D4-20261113105139-nollm-env-5": 1,
+      "ECN-D4-20261113105217-full-2": 1,
+      "ECN-D4-20261113105217-nopub-3": 1,
+      "ECN-D4-20261113105217-safety-4": 1,
+      "ECN-D4-20261113105217-nollm-env-5": 1,
+      "ECN-D4-20261113105217-qwen-6": 1,
+      "ECN-D4-DEMO-20261113105357": 1,
+      "ECN-D4-DEMO-20261113105540": 1,
+      "ECN-D4-DEMO-20261113105636": 1,
+      "ECN-D4-20261113105917-full-2": 1,
+      "ECN-D4-20261113105917-nopub-3": 1,
+      "ECN-D4-20261113105917-safety-4": 1,
+      "ECN-D4-20261113105917-nollm-env-5": 1,
+      "ECN-D4-20261113110055-full-2": 1,
+      "ECN-D4-20261113110055-nopub-3": 1,
+      "ECN-D4-20261113110055-safety-4": 1,
+      "ECN-D4-20261113110055-nollm-env-5": 1,
+      "ECN-D4-20261113110055-qwen-6": 1,
+      "ECN-D4-20261113110328-full-2": 1,
+      "ECN-D4-20261113110328-nopub-3": 1,
+      "ECN-D4-20261113110328-safety-4": 1,
+      "ECN-D4-20261113110328-nollm-env-5": 1,
+      "ECN-D4-20261113111749-full-2": 1,
+      "ECN-D4-20261113111749-nopub-3": 1,
+      "ECN-D4-20261113111749-safety-4": 1,
+      "ECN-D4-20261113111749-nollm-env-5": 1,
+      "ECN-D4-20261113111848-full-2": 1,
+      "ECN-D4-20261113111848-nopub-3": 1,
+      "ECN-D4-20261113111848-safety-4": 1,
+      "ECN-D4-20261113111848-nollm-env-5": 1,
+      "ECN-D4-20261113111848-qwen-6": 1,
+      "SMOKE-7740e7f7": 1,
+      "SMOKE-S-7740e7f7": 1,
+      "SMOKE-R-7740e7f7": 1,
+      "SMOKE-FLOW-7740e7f7": 1,
+      "SMOKE-S2-7740e7f7": 2,
+      "SMOKE-S3-7740e7f7": 1,
+      "ECN-D4-20261113115635-full-2": 1,
+      "ECN-D4-20261113115635-nopub-3": 1,
+      "ECN-D4-20261113115635-safety-4": 1,
+      "ECN-D4-20261113115635-nollm-env-5": 1,
+      "ECN-D4-20261113115708-full-2": 1,
+      "ECN-D4-20261113115708-nopub-3": 1,
+      "ECN-D4-20261113115708-safety-4": 1,
+      "ECN-D4-20261113115708-nollm-env-5": 1,
+      "ECN-D4-20261113115708-qwen-6": 1,
+      "SMOKE-665dd767": 1,
+      "SMOKE-S-665dd767": 1,
+      "SMOKE-R-665dd767": 1,
+      "SMOKE-FLOW-665dd767": 1,
+      "SMOKE-S2-665dd767": 2,
+      "SMOKE-S3-665dd767": 1,
+      "SMOKE-38494599": 1,
+      "SMOKE-S-38494599": 1,
+      "SMOKE-R-38494599": 1,
+      "SMOKE-FLOW-38494599": 1,
+      "SMOKE-S2-38494599": 2,
+      "SMOKE-S3-38494599": 1,
+      "ECN-D5-MAIN-289171fe": 1,
+      "ECN-D5-SAFE-3b3e8b7c": 1,
+      "ECN-D4-20261113140931-full-2": 1,
+      "ECN-D4-20261113140931-nopub-3": 1,
+      "ECN-D4-20261113140931-safety-4": 1,
+      "ECN-D4-20261113140931-nollm-env-5": 1,
+      "ECN-D4-20261113141023-full-2": 1,
+      "ECN-D4-20261113141023-nopub-3": 1,
+      "ECN-D4-20261113141023-safety-4": 1,
+      "ECN-D4-20261113141023-nollm-env-5": 1,
+      "ECN-D4-20261113141023-qwen-6": 1,
+      "SMOKE-275cb0de": 1,
+      "SMOKE-S-275cb0de": 1,
+      "SMOKE-R-275cb0de": 1,
+      "SMOKE-FLOW-275cb0de": 1,
+      "SMOKE-S2-275cb0de": 2,
+      "SMOKE-S3-275cb0de": 1,
+      "ECN-D5-MAIN-fa35b0a5": 1,
+      "ECN-D5-SAFE-64f42b71": 1,
+      "SMOKE-caf5fa47": 1,
+      "SMOKE-S-caf5fa47": 1,
+      "SMOKE-R-caf5fa47": 1,
+      "SMOKE-FLOW-caf5fa47": 1,
+      "SMOKE-S2-caf5fa47": 2,
+      "SMOKE-S3-caf5fa47": 1,
+      "ECN-D4-20261113184728947780": 1
+    },
+    "distribution": {
+      "1轮": 99,
+      "2轮": 8
+    },
+    "ecn_count": 107
+  }
+}

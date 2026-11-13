@@ -1,38 +1,8 @@
+/* 基础重置：设计系统整体在 theme.css，此处仅保留极少量兜底。 */
 * { box-sizing: border-box; }
 html, body, #app { height: 100%; margin: 0; }
 body {
-  font-family: -apple-system, BlinkMacSystemFont, "Microsoft YaHei", "Segoe UI", sans-serif;
-  background: #f5f7fa;
-  color: #303133;
+  font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", Arial, sans-serif;
+  background: var(--bg, #f2f5f9);
+  color: var(--text, #1f2a37);
 }
-.app-shell { min-height: 100vh; }
-.app-header {
-  display: flex; align-items: center; gap: 16px;
-  height: 60px; padding: 0 20px;
-  background: #fff; border-bottom: 1px solid #e4e7ed;
-}
-.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
-.app-nav { flex: 1; border-bottom: none !important; }
-.app-user { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.username { font-size: 14px; }
-.app-main { padding: 20px; }
-.page { background: #fff; padding: 20px; border-radius: 8px; }
-.page h2 { margin: 0 0 16px; font-size: 20px; }
-.filter-bar { margin: 12px 0; }
-.pager { margin-top: 16px; justify-content: flex-end; }
-.status-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-.legend-title { font-size: 13px; color: #909399; }
-.redline { margin-top: 20px; }
-.redline-list { margin: 6px 0 0; padding-left: 20px; line-height: 1.9; font-size: 13px; }
-.tip { font-size: 12px; color: #909399; }
-.block { margin-bottom: 16px; }
-pre.preview-text {
-  white-space: pre-wrap; word-break: break-all; background: #f5f7fa;
-  padding: 12px; border-radius: 6px; max-height: 260px; overflow: auto;
-  font-size: 13px; line-height: 1.7; margin: 0;
-}
-.login-wrap { display: flex; justify-content: center; padding-top: 40px; }
-.login-card { width: 460px; }
-.card-title { font-size: 16px; font-weight: 600; text-align: center; }
-.demo-accounts { display: flex; flex-wrap: wrap; gap: 8px; }
-.mode-switch { margin-bottom: 16px; }

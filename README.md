@@ -26,6 +26,7 @@ uv run uvicorn app.main:app --app-dir backend --port 8000   # 终端 1：后端
 uv run python backend/tests_smoke.py                        # 终端 2：HTTP 冒烟 69/69
 cd frontend && npm install && npm run dev                   # 终端 3：Vue3 五个页面（5173）
 uv run python docs/d5_e2e.py                               # 终端 4：90 秒演示路径 37/37
+uv run python docs/d6_evaluate.py --rag-only               # 终端 5：D6 召回率评估（检索部分，不写库）
 ```
 
 > 每行各开一个终端；前端 dev server 的 proxy 把 `/auth`、`/ecn`、`/impact-items`、`/signoffs`、`/change-logs`、`/docs`、`/health` 转发到 8000。
@@ -63,14 +64,15 @@ uv run python .workbuddy/hooks/selftest.py
 - [x] MCP：mcp SDK 建 server、LangChain API 建 client；至少 1 个 RAG + 1 个业务库工具（D4 复跑：server 自测 17/17、client 5/5，运行记录实测 `doc_search=7` / 业务库工具 9 次）
 - [x] 每条影响项可回链依据出处；阈值往「多列」偏；人工确认点在提交会签之前（D4 实测 12 条 confirmed 影响项依据全非空；未确认闸门停 draft；漏列与无依据均被拒）
 - [x] 三类红线调用被 `PreToolUse` 拦截（工具未执行），另有高危结构变更拦截（护栏自测 9/9，含 `RENAME TABLE`）
-- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（已跑**六轮**反馈循环，第 6 轮见 `09-D5-验收记录.md` 第 7 节）
+- [x] 新规则进入 skill、当日日志有 append 记录、同任务复跑通过（已跑**七轮**反馈循环，第 7 轮见 `11-D6-验收与评估记录.md` 第 3 节）
 - [x] 90 秒演示路径本机走通（D5：`docs/d5_e2e.py` **PASS 37 / FAIL 0**；逐秒脚本见 `10-D5-90秒演示路径.md`）
-- [ ] 评估三行数字均为实测（D6）
+- [x] 评估三行数字均为实测（D6：召回率——检索 recall@5 **13/13=100%**、端到端 BOM 对象 **4/4=100%** / 依据文档 **1/7=14%**（瓶颈在 A3 查询构造，已归因）；编制时长口径+实测；会签轮次 99×1轮 + 8×2轮。见 `11-D6-验收与评估记录.md` 第 4 节）
 - [ ] 交付：源码仓库 + harness md + 逐字稿 + 讲解视频 + git 日志（逐字稿与视频属 D7）
 
 > 阶段状态：D1 定题与两张卡、D2 建表 + 后端、D3 Chroma / RAG / MCP server / LangChain client、**
 > D4 五个智能体 + 本地 Qwen + 人工确认闸门 + 5 张流程图**、
-> **D5 Vue3 五个页面 + `/docs/search` 真实 MCP RAG + 依据回链 + 台账换版展示 + 90 秒演示路径** 均已完成；
-> D6 逐条手动验收与召回率评估、D7 口稿与视频待办。
+> **D5 Vue3 五个页面 + `/docs/search` 真实 MCP RAG + 依据回链 + 台账换版展示 + 90 秒演示路径**、
+> **D6 逐条手动验收 + 召回率评估 + 前端云控制台视觉改版（参考智矿云 / 甘谷云路）** 均已完成；
+> D7 口稿与视频待办。
 > 详见 `05-D2-验收记录.md`、`06-D3-验收记录.md`、`07-D4-验收记录.md`、`08-D4-智能体流程图节点说明.md`、
-> `09-D5-验收记录.md`、`10-D5-90秒演示路径.md`。
+> `09-D5-验收记录.md`、`10-D5-90秒演示路径.md`、`11-D6-验收与评估记录.md`。

@@ -1,6 +1,14 @@
-# ECN 影响雷达 · 前端（D5）
+# ECN 影响雷达 · 前端（D5 实现，D6 云控制台视觉改版）
 
 Vue3 + TypeScript + Element Plus + Vite。实现 5 个页面，对齐后端 `api_spec.md` / `db_schema.md` / `backend/app/schemas.py`、`constants.py`。
+
+## 视觉设计（D6 改版）
+
+设计语言参考本机两个范例项目 `D:/zhihuiyunwei`（甘谷云路，主）与 `D:/zhikuangyun`（智矿云，次）：
+浅色云控制台三段式布局——**左侧可折叠分组导航（224px）+ 顶栏面包屑/系统状态 + 内容区**；
+分屏登录页（左深蓝 hero + 右白底表单卡）。设计令牌集中在 `src/theme.css`：
+Ant 蓝 `#1677ff` 主操作色、钢蓝 `#2f6b9d` 品牌方块与导航 active 态、卡片圆角 12px + 柔阴影，
+并覆盖 Element Plus `--el-color-primary`。四条红线以常驻横幅固定在顶栏下方，任何页面可见。
 
 ## 技术栈与启动
 

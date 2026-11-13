@@ -25,6 +25,14 @@ const STATUS_TYPES: Record<string, TagType> = {
 export function statusTagType(status: string): TagType {
   return STATUS_TYPES[status] ?? 'info'
 }
+// 状态对应的彩色圆点类名，供页面图例 chip 使用
+const STATUS_DOTS: Record<string, string> = {
+  draft: 'info', pending: 'warning', signed: 'primary',
+  logged: 'primary', published: 'success',
+}
+export function statusDot(status: string): string {
+  return STATUS_DOTS[status] ?? 'info'
+}
 
 // 注册可选角色：管理员不允许通过注册接口创建（后端会拒绝），故不提供
 export const ROLE_OPTIONS = [

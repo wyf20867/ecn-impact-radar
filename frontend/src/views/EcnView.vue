@@ -1,67 +1,70 @@
 <template>
   <div class="page">
-    <h2>ECN 录入</h2>
-
-    <!-- 顶部状态图例：状态用 el-tag 着色 -->
-    <div class="status-legend">
-      <span class="legend-title">状态图例：</span>
-      <el-tag v-for="s in STATUS_OPTIONS" :key="s.value" :type="statusTagType(s.value)" size="small" effect="light">
-        {{ s.label }}（{{ s.value }}）
-      </el-tag>
+    <div class="page-head">
+      <div>
+        <h1 class="page-title">ECN 录入</h1>
+        <p class="page-sub">工艺员建立工程变更主单；仅工艺员可新增 / 修改 / 删除，其余角色只读。</p>
+      </div>
+      <div class="tag-group">
+        <span v-for="s in STATUS_OPTIONS" :key="s.value" class="chip">
+          <span class="dot" :class="statusDot(s.value)"></span>{{ s.label }}（{{ s.value }}）
+        </span>
+      </div>
     </div>
 
     <!-- 只读提示：写操作受后端 require_engineer 门禁，管理员也不获得写权 -->
-    <el-alert v-if="!isEngineer" type="info" :closable="false" show-icon class="block"
-      title="当前角色只读：仅工艺员（ENGINEER）可新增 / 修改 / 删除 ECN 要点" />
+    <div v-if="!isEngineer" class="soft-alert info">
+      <el-icon class="sa-ico"><InfoFilled /></el-icon>
+      <span>当前角色只读：仅工艺员（ENGINEER）可新增 / 修改 / 删除 ECN 要点。</span>
+    </div>
 
-    <el-form :inline="true" class="filter-bar" @submit.prevent="reload">
-      <el-form-item label="零件号">
-        <el-input v-model="filters.part_no" placeholder="按 part_no 精确筛选" clearable />
-      </el-form-item>
-      <el-form-item label="状态">
+    <div class="card card-pad">
+      <div class="toolbar">
+        <el-input v-model="filters.part_no" placeholder="按 part_no 精确筛选" clearable style="width: 240px" />
         <el-select v-model="filters.status" placeholder="全部状态" clearable style="width: 170px">
           <el-option v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
-      </el-form-item>
-      <el-form-item>
         <el-button type="primary" @click="reload">查询</el-button>
         <el-button v-if="isEngineer" type="success" @click="openCreate">新增 ECN</el-button>
-      </el-form-item>
-    </el-form>
+      </div>
 
-    <el-table :data="list" v-loading="loading" border stripe>
-      <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
-      <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
-      <el-table-column prop="part_no" label="零件号" width="140" />
-      <el-table-column prop="part_version" label="版本" width="80" />
-      <el-table-column label="安全件" width="90">
-        <template #default="{ row }">
-          <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
-            {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
-          </el-tag>
+      <el-table :data="list" v-loading="loading" border stripe>
+        <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
+        <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="part_no" label="零件号" width="140" />
+        <el-table-column prop="part_version" label="版本" width="80" />
+        <el-table-column label="安全件" width="90">
+          <template #default="{ row }">
+            <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
+              {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="120">
+          <template #default="{ row }">
+            <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="created_by" label="创建人" width="120" />
+        <el-table-column label="创建时间" width="170">
+          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
+        </el-table-column>
+        <el-table-column label="操作" width="250" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" @click="goImpact(row.id)">进入核对</el-button>
+            <el-button v-if="isEngineer" size="small" type="primary" :disabled="row.status !== 'draft'" @click="openEdit(row)">编辑</el-button>
+            <el-button v-if="isEngineer" size="small" type="danger" :disabled="row.status !== 'draft'" @click="onDelete(row)">删除</el-button>
+          </template>
+        </el-table-column>
+        <template #empty>
+          <div class="empty">暂无 ECN 主单，点击「新增 ECN」建立第一份草稿。</div>
         </template>
-      </el-table-column>
-      <el-table-column label="状态" width="120">
-        <template #default="{ row }">
-          <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
-        </template>
-      </el-table-column>
-      <el-table-column prop="created_by" label="创建人" width="120" />
-      <el-table-column label="创建时间" width="170">
-        <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-      </el-table-column>
-      <el-table-column label="操作" width="250" fixed="right">
-        <template #default="{ row }">
-          <el-button size="small" @click="goImpact(row.id)">进入核对</el-button>
-          <el-button v-if="isEngineer" size="small" type="primary" :disabled="row.status !== 'draft'" @click="openEdit(row)">编辑</el-button>
-          <el-button v-if="isEngineer" size="small" type="danger" :disabled="row.status !== 'draft'" @click="onDelete(row)">删除</el-button>
-        </template>
-      </el-table-column>
-    </el-table>
+      </el-table>
 
-    <el-pagination class="pager" background layout="total, sizes, prev, pager, next"
-      :total="total" v-model:current-page="page" v-model:page-size="pageSize"
-      :page-sizes="[10, 20, 50]" @current-change="fetchList" @size-change="reload" />
+      <el-pagination class="pager" background layout="total, sizes, prev, pager, next"
+        :total="total" v-model:current-page="page" v-model:page-size="pageSize"
+        :page-sizes="[10, 20, 50]" @current-change="fetchList" @size-change="reload" />
+    </div>
 
     <!-- 新增 / 编辑弹窗（复用同一表单，抽屉 / 对话框不算页面） -->
     <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增 ECN' : '编辑 ECN 要点'" width="560px">
@@ -92,9 +95,10 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { InfoFilled } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
-import { STATUS_OPTIONS, statusLabel, statusTagType, formatTime } from '@/labels'
+import { STATUS_OPTIONS, statusLabel, statusTagType, statusDot, formatTime } from '@/labels'
 import type { Ecn, EcnCreatePayload, EcnUpdatePayload } from '@/types'
 
 const router = useRouter()
@@ -227,3 +231,7 @@ function goImpact(id: number): void {
   void router.push({ path: '/impact', query: { ecn_id: String(id) } })
 }
 </script>
+
+<style scoped>
+.pager { margin-top: 16px; justify-content: flex-end; }
+</style>

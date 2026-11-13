@@ -14,8 +14,22 @@ const prefixes = [
   '/docs',
   '/health',
 ]
+// bypass：浏览器「页面导航」请求（Accept 含 text/html，如直接输入 /ecn 或刷新）
+// 不能转发给后端——否则 SPA 路由 /ecn 会被 dev proxy 劫持成裸 JSON；
+// 返回 '/index.html' 交给 SPA 接管，真正的 API 调用（Accept 为 json）仍正常转发。
 const proxy = Object.fromEntries(
-  prefixes.map((p) => [p, { target: backend, changeOrigin: true }]),
+  prefixes.map((p) => [
+    p,
+    {
+      target: backend,
+      changeOrigin: true,
+      bypass(req) {
+        const accept = String(req.headers.accept ?? '')
+        if (accept.includes('text/html')) return '/index.html'
+        return undefined
+      },
+    },
+  ]),
 ) as Record<string, ProxyOptions>
 
 export default defineConfig({
