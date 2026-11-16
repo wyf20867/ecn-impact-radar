@@ -552,7 +552,8 @@ async function backfill(): Promise<void> {
 .score { font-variant-numeric: tabular-nums; color: var(--text-2); }
 
 .preview-card { padding: 16px 18px; }
-.preview-meta { margin-bottom: 12px; }
+/* 抽屉宽度有限：原文信息固定两列，避免 3+1 落单 */
+.preview-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 12px; }
 .preview-text {
   white-space: pre-wrap; word-break: break-word;
   background: #f8fafc; border: 1px solid var(--line);
