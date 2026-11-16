@@ -33,3 +33,7 @@ clipboard*/
 build/
 
 # 注意：uv.lock 必须提交（保证依赖可复现）；.workbuddy/ 是 harness 交付物，必须提交。
+
+# 本地临时脚本（改项目目录名用，非交付物）
+fix-ecn-name.bat
+fix-ecn-name.ps1
