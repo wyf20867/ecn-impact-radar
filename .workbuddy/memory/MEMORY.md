@@ -88,6 +88,12 @@
 - **改动落点**：`frontend/src/App.vue` 删「登录/注册」分组；`frontend/src/router/index.ts` 新增 `/users` 路由（`meta.roles:['ADMIN']`）+ 角色守卫；`backend/app/routers/auth.py` 新增 `require_admin` + 4 接口（`/auth/users` GET/POST/PUT/DELETE，含禁删自己、禁删 5 演示账号、唯一管理员不可改非管理员）；`frontend/src/views/UsersView.vue`（新增）。sys_user 属锁定 6 表未增列，故无启用/禁用状态位、界面明确说明。
 - 实测：非 ADMIN 调 `/auth/users` 403、演示账号删除 403、测试账号删除 200；前端 build 14.5s；按角色无头截图差异可见。详见 `12-D6b-角色差异化与用户管理.md`。
 
+## D7 已落地（2026-11-16，交付收尾，勿改口径）
+
+- **七阶段全部完成，交付清单全勾**。逐字稿 `13-D7-逐字稿.md`（主稿 749 字≈3.1 分钟+6 章完整稿）；讲解视频 `docs/video/ecn_radar_explainer.mp4`（4:04）；git 日志与交付清单 `15-D7-git日志与交付清单.md`；说明 `14-D7-讲解视频说明.md`。
+- **视频口径（勿改）**：完全**离线本地合成**，契合工厂内网红线——不用按秒计费/需联网的 AI 视频服务。PIL 绘中文幻灯片 + Windows SAPI `Huihui` 配音（pyttsx3）+ imageio-ffmpeg 自带二进制。脚本 `docs/video/build_video.py` 幂等；依赖 pillow/pyttsx3/comtypes/imageio-ffmpeg 仅 `uv pip install` 不写 pyproject（保业务代码占比口径）。三层实证：双流齐全+全片解码无错+抽帧目视无乱码溢出。
+- 视频旁白是完整稿的浓缩版（信息量更大），故成片 4:04 长于 3 分钟主稿——同口径详略两版，非数据不一致。
+
 ## 交付物
 
-源码仓库 + harness md + 项目逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图。
+源码仓库 + harness md + 项目逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图（**D1–D7 全部交付完毕**）。
