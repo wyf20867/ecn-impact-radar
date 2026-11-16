@@ -93,6 +93,8 @@
 - **七阶段全部完成，交付清单全勾**。逐字稿 `docs/项目文档/13-D7-逐字稿.md`（主稿 749 字≈3.1 分钟+6 章完整稿）；讲解视频 `docs/video/ecn_radar_explainer.mp4`（4:04）；git 日志与交付清单 `docs/项目文档/15-D7-git日志与交付清单.md`；说明 `docs/项目文档/14-D7-讲解视频说明.md`。
 - **视频口径（勿改）**：完全**离线本地合成**，契合工厂内网红线——不用按秒计费/需联网的 AI 视频服务。PIL 绘中文幻灯片 + Windows SAPI `Huihui` 配音（pyttsx3）+ imageio-ffmpeg 自带二进制。脚本 `docs/video/build_video.py` 幂等；依赖 pillow/pyttsx3/comtypes/imageio-ffmpeg 仅 `uv pip install` 不写 pyproject（保业务代码占比口径）。三层实证：双流齐全+全片解码无错+抽帧目视无乱码溢出。
 - 视频旁白是完整稿的浓缩版（信息量更大），故成片 4:04 长于 3 分钟主稿——同口径详略两版，非数据不一致。
+- **文档归拢（2026-11-16）**：16 个编号交付文档在 `docs/项目文档/`；根目录只留 5 核心 md（AGENTS/README/requirements/db_schema/api_spec）。外部引用用 `docs/项目文档/` 前缀；历史日志保留旧路径。
+- **演示库口径（勿改）**：演示库只有 7 张规整单（ECN-2026-0001..0004 + ECN-DEMO-001..003）+ 5 演示账号；186 张测试残留单+52 测试账号已迁归档库 `ecn_radar_testarchive`（双份备份在 `D:/_ECN演示库清理备份_20261116/db_dump/`）。**演示/验收前必跑 `uv run python docs/build_demo_data.py --reset`**（测试脚本会污染演示库，脚本幂等）。详见 `docs/项目文档/16-D7-演示库清理与数据隔离.md`。
 
 ## 交付物
 
