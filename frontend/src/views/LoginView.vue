@@ -40,11 +40,6 @@
         <h2>登录平台</h2>
         <p class="form-sub">使用账号登录，按角色开放菜单与操作权限。</p>
 
-        <el-radio-group v-model="mode" class="mode-switch">
-          <el-radio-button value="login">登录</el-radio-button>
-          <el-radio-button value="register">注册</el-radio-button>
-        </el-radio-group>
-
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
           <el-form-item label="用户名" prop="username">
             <el-input v-model="form.username" size="large" placeholder="请输入用户名" autocomplete="username">
@@ -59,14 +54,9 @@
               <template #prefix><el-icon><Lock /></el-icon></template>
             </el-input>
           </el-form-item>
-          <el-form-item v-if="mode === 'register'" label="角色" prop="role">
-            <el-select v-model="form.role" placeholder="选择角色" style="width: 100%">
-              <el-option v-for="r in ROLE_OPTIONS" :key="r.value" :label="r.label" :value="r.value" />
-            </el-select>
-          </el-form-item>
           <div v-if="error" class="login-error">{{ error }}</div>
           <el-button type="primary" size="large" class="login-btn" :loading="loading" @click="onSubmit">
-            {{ mode === 'login' ? '进入平台' : '注册并登录' }}
+            进入平台
           </el-button>
         </el-form>
 
@@ -91,16 +81,15 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { User, Lock, Aim, Link, Stamp, Right } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { setAuth } from '@/stores/auth'
-import { ROLE_OPTIONS, homeRouteForRole } from '@/labels'
+import { homeRouteForRole } from '@/labels'
 
 const router = useRouter()
-const mode = ref<'login' | 'register'>('login')
 const loading = ref(false)
 const error = ref('')
 const formRef = ref<FormInstance>()
 
 const demoPassword = 'demo123456'
-const form = reactive({ username: '', password: '', role: 'ENGINEER' })
+const form = reactive({ username: '', password: '' })
 
 const demoAccounts = [
   { username: 'engineer1', roleLabel: '工艺员', password: demoPassword },
@@ -118,7 +107,6 @@ const rules: FormRules = {
 function fillDemo(username: string): void {
   form.username = username
   form.password = demoPassword
-  mode.value = 'login'
   error.value = ''
   ElMessage.info(`已填充 ${username}`)
 }
@@ -130,18 +118,12 @@ async function onSubmit(): Promise<void> {
   loading.value = true
   error.value = ''
   try {
-    if (mode.value === 'login') {
-      // 登录接口失败（401）只表示「用户名或密码错误」，不触发跳登录（见 http.ts）。
-      const result = await api.login({ username: form.username, password: form.password })
-      setAuth(result.access_token, result.user)
-      ElMessage.success(`欢迎，${result.user.username}（${result.user.role}）`)
-      // 按角色落到最贴合其职责的工作台（管理员→用户管理；会签角色→会签；工艺员→ECN 录入）
-      void router.push(homeRouteForRole(result.user.role))
-    } else {
-      await api.register({ username: form.username, password: form.password, role: form.role })
-      ElMessage.success('注册成功，请切换到登录')
-      mode.value = 'login'
-    }
+    // 登录接口失败（401）只表示「用户名或密码错误」，不触发跳登录（见 http.ts）。
+    const result = await api.login({ username: form.username, password: form.password })
+    setAuth(result.access_token, result.user)
+    ElMessage.success(`欢迎，${result.user.username}（${result.user.role}）`)
+    // 按角色落到最贴合其职责的工作台（管理员→用户管理；会签角色→会签；工艺员→ECN 录入）
+    void router.push(homeRouteForRole(result.user.role))
   } catch {
     // 失败信息已由 http.ts 统一 ElMessage.error 展示
   } finally {
@@ -193,7 +175,6 @@ h1 { position: relative; z-index: 2; margin: 56px 0 18px; font-size: 40px; line-
 .form-card { width: 100%; max-width: 440px; background: #fff; border-radius: 18px; padding: 34px 36px 28px; box-shadow: 0 18px 50px rgba(15, 39, 68, 0.12); border: 1px solid #e8eef7; }
 h2 { font-size: 24px; margin: 0 0 8px; font-weight: 650; }
 .form-sub { color: #6b7a90; font-size: 13px; margin: 0 0 20px; line-height: 1.7; }
-.mode-switch { margin-bottom: 18px; }
 .login-btn { width: 100%; height: 46px; font-size: 15px; margin-top: 4px; letter-spacing: 2px; }
 .login-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
 .demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

@@ -18,7 +18,7 @@ from langchain_mcp_adapters.tools import load_mcp_tools
 ROOT = Path(__file__).resolve().parents[1]
 VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
 
-# 工具名严格按 00-要求对照与执行口径.md 第 48 行
+# 工具名严格按 docs/项目文档/00-要求对照与执行口径.md 第 48 行
 EXPECTED_TOOLS = (
     "bom_neighborhood_query",
     "doc_search",

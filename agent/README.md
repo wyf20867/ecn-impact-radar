@@ -38,7 +38,7 @@ A1（ECN 要点解析）在录入页做写入前置校验，不单独注册 MCP 
 - 本文件不做 A1–A5 编排、不做人工确认点、不出流程图——那是 D4。
 - D3 只验证「LangChain 能建 MCP client 并调用 tools」；工具调用由代码直接发起，
   不需要大模型，符合工厂内网约束。
-- 实测数字见 `06-D3-验收记录.md`；server 侧说明见 `mcp_server/README.md`。
+- 实测数字见 `docs/项目文档/06-D3-验收记录.md`；server 侧说明见 `mcp_server/README.md`。
 
 ---
 
@@ -67,7 +67,7 @@ docs/agent_runs/d4_demo_run.jsonl   # 运行记录交付样例（一次完整闭
 
 ## D4.2　五个智能体职责与 MCP 工具映射
 
-工具名严格按 `api_spec.md` / `00-要求对照与执行口径.md`，全部经 `MultiServerMCPClient`
+工具名严格按 `api_spec.md` / `docs/项目文档/00-要求对照与执行口径.md`，全部经 `MultiServerMCPClient`
 + `client.session("ecn_radar")` + `load_mcp_tools(session)` 调用，会话在编排器里开一次、
 `by_name` 传给各智能体，不各自拉起 server，也不直接 import `mcp_server.server` 的普通函数。
 

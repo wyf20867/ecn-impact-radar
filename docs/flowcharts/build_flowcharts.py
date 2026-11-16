@@ -241,7 +241,7 @@ h2{{margin:0 0 6px;font-size:19px;}} section p{{margin:0 0 16px;color:#64748b;fo
 img{{width:100%;height:auto;display:block;border:1px solid #eef2f8;border-radius:8px;}}
 </style></head><body>
 <header><h1>ECN 影响雷达 · D4 五个智能体流程图</h1>
-<p>节点编号与 agent/a*.py 文件头注释一一对应；录制讲解视频时逐张讲节点作用。节点作用说明另见 08-D4-智能体流程图节点说明.md。</p></header>
+<p>节点编号与 agent/a*.py 文件头注释一一对应；录制讲解视频时逐张讲节点作用。节点作用说明另见 docs/项目文档/08-D4-智能体流程图节点说明.md。</p></header>
 <main>{cards}</main></body></html>"""
 
 

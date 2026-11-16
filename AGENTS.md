@@ -1,7 +1,7 @@
 # AGENTS.md — ECN 影响雷达 Harness 唯一可信源
 
 > 本文件是项目顶层规则入口，等效于 `CLAUDE.md`。所有子代理都服从本文件。
-> 口径事实源：`00-要求对照与执行口径.md`；冲突时以该文件第 1 节效力层级裁定。
+> 口径事实源：`docs/项目文档/00-要求对照与执行口径.md`；冲突时以该文件第 1 节效力层级裁定。
 
 ## 项目总述
 
@@ -40,7 +40,7 @@
 | 需求澄清 | `requirements.md` |
 | 数据库设计 | `db_schema.md`、`lint-sql-risk` 类技能 |
 | 接口 / 后端 | `api_spec.md` |
-| MCP 与 Agent | `api_spec.md` + `00-要求对照与执行口径.md` 第 4 节；D4 起另看 `08-D4-智能体流程图节点说明.md` |
+| MCP 与 Agent | `api_spec.md` + `docs/项目文档/00-要求对照与执行口径.md` 第 4 节；D4 起另看 `docs/项目文档/08-D4-智能体流程图节点说明.md` |
 | 前端页面 | `requirements.md`、`db_schema.md`、`api_spec.md` 第 2 节、`frontend/README.md` |
 | 交付验收 | 本文件、`README.md` 验收清单、`.workbuddy/memory/MEMORY.md` |
 
@@ -65,4 +65,4 @@
 
 ## 待本人拍板（AI 不得代填）
 
-`requirements.md` 第 9 节的 12 问（题面第 ⑨ 节四问 + 选题建议八问）。AI 只能逐问给选项、挑矛盾，答案由本人填写；`00-要求对照与执行口径.md` 第 8 节已记录此项暂缓。
+`requirements.md` 第 9 节的 12 问（题面第 ⑨ 节四问 + 选题建议八问）。AI 只能逐问给选项、挑矛盾，答案由本人填写；`docs/项目文档/00-要求对照与执行口径.md` 第 8 节已记录此项暂缓。
