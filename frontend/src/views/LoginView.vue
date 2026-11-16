@@ -1,7 +1,9 @@
 <template>
   <div class="login-page">
-    <!-- 左屏：深蓝 hero 渐变（网格 + 光晕） -->
+    <!-- 左屏：深蓝底 + 网格 + 光晕 -->
     <div class="login-hero">
+      <div class="hero-grid"></div>
+
       <div class="brand-line">
         <div class="logo">E</div>
         <div>
@@ -9,36 +11,58 @@
           <div class="logo-sub">ECN IMPACT RADAR</div>
         </div>
       </div>
-      <h1>汽车零部件 Tier1<br />工艺变更影响范围核对</h1>
-      <p class="lead">
-        一份 ECN，能否把「会停线的零件」全列出来？这里用召回优先的口径，
-        把影响清单、依据回链与四方会签串成一条可追溯的闭环。
-      </p>
 
-      <div class="values">
-        <div class="value-item"><el-icon><Aim /></el-icon><div><b>召回优先</b><span>漏列不可接受，误列可接受</span></div></div>
-        <div class="value-item"><el-icon><Link /></el-icon><div><b>依据可回链</b><span>文件 + 页码即有效依据</span></div></div>
-        <div class="value-item"><el-icon><Stamp /></el-icon><div><b>四方会签</b><span>留痕可溯，质量须本人签</span></div></div>
+      <div class="hero-main">
+        <div class="eyebrow">B1 · 汽车零部件 Tier1</div>
+        <h1>汽车零部件 Tier1<br />工艺变更影响范围核对</h1>
+        <p class="lead">
+          一份 ECN，能否把「会停线的零件」全列出来？这里用召回优先的口径，
+          把影响清单、依据回链与四方会签串成一条可追溯的闭环。
+        </p>
+
+        <div class="values">
+          <div class="value-item">
+            <span class="vi-icon"><el-icon><Aim /></el-icon></span>
+            <div class="vi-text">
+              <b>召回优先</b>
+              <span>漏列不可接受，误列可以接受</span>
+            </div>
+          </div>
+          <div class="value-item">
+            <span class="vi-icon"><el-icon><Link /></el-icon></span>
+            <div class="vi-text">
+              <b>依据可回链</b>
+              <span>文件 + 页码才算有效依据</span>
+            </div>
+          </div>
+          <div class="value-item">
+            <span class="vi-icon"><el-icon><Stamp /></el-icon></span>
+            <div class="vi-text">
+              <b>四方会签</b>
+              <span>留痕可溯，安全件须本人签</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="flow">
+          <div class="flow-node"><i>01</i>ECN 录入<small>工艺建单</small></div>
+          <span class="flow-arrow"><el-icon><Right /></el-icon></span>
+          <div class="flow-node"><i>02</i>影响项核对<small>清单 + 依据</small></div>
+          <span class="flow-arrow"><el-icon><Right /></el-icon></span>
+          <div class="flow-node"><i>03</i>四方会签<small>工 / 质 / 采 / 车</small></div>
+          <span class="flow-arrow"><el-icon><Right /></el-icon></span>
+          <div class="flow-node"><i>04</i>变更台账<small>换版 + 发布</small></div>
+        </div>
       </div>
 
-      <div class="flow">
-        <div class="flow-node">ECN 录入<small>工艺建单</small></div>
-        <el-icon><Right /></el-icon>
-        <div class="flow-node">影响项核对<small>清单 + 依据</small></div>
-        <el-icon><Right /></el-icon>
-        <div class="flow-node">四方会签<small>工 / 质 / 采 / 车</small></div>
-        <el-icon><Right /></el-icon>
-        <div class="flow-node">变更台账<small>换版 + 发布</small></div>
-      </div>
-
-      <div class="hero-foot">工程变更影响核对系统 · 工厂内网部署（本地复现环境）</div>
+      <div class="hero-foot">工程变更影响核对 · 工厂内网部署（本地复现环境）</div>
     </div>
 
     <!-- 右屏：白底表单卡 -->
     <div class="login-panel">
       <div class="form-card">
-        <h2>登录平台</h2>
-        <p class="form-sub">使用账号登录，按角色开放菜单与操作权限。</p>
+        <h2>账号登录</h2>
+        <p class="form-sub">按角色开放菜单与操作权限：工艺员建单，质量 / 采购 / 车间会签，管理员维护账号。</p>
 
         <el-form ref="formRef" :model="form" :rules="rules" label-position="top" @submit.prevent="onSubmit">
           <el-form-item label="用户名" prop="username">
@@ -56,19 +80,27 @@
           </el-form-item>
           <div v-if="error" class="login-error">{{ error }}</div>
           <el-button type="primary" size="large" class="login-btn" :loading="loading" @click="onSubmit">
-            进入平台
+            登录
           </el-button>
         </el-form>
 
-        <el-divider content-position="left">演示账号（点击一键填充）</el-divider>
-        <div class="demo-grid">
-          <button v-for="a in demoAccounts" :key="a.username" class="demo-item" type="button" @click="fillDemo(a.username)">
+        <div class="demo-title">
+          <span>演示账号</span>
+          <span class="demo-title-hint">点击一行即可填充</span>
+        </div>
+        <div class="demo-list">
+          <button
+            v-for="a in demoAccounts" :key="a.username" class="demo-row" type="button"
+            @click="fillDemo(a.username)"
+          >
             <span class="demo-role">{{ a.roleLabel }}</span>
             <span class="demo-user mono">{{ a.username }}</span>
-            <span class="demo-pass">口令 {{ a.password }}</span>
+            <span class="demo-fill">填充</span>
           </button>
         </div>
-        <p class="tip">统一口令 <b class="mono">{{ demoPassword }}</b>；点击账号卡片自动填充。本地复现环境，数据均为「本地复现用模拟数据」，与甲方真实数据无关。</p>
+        <p class="tip">
+          统一口令 <b class="mono">{{ demoPassword }}</b>。本地复现环境，数据均为「本地复现用模拟数据」，与甲方真实数据无关。
+        </p>
       </div>
     </div>
   </div>
@@ -133,61 +165,152 @@ async function onSubmit(): Promise<void> {
 </script>
 
 <style scoped>
-.login-page { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(440px, 0.85fr); background: #f4f7fb; }
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(440px, 0.88fr);
+  background: #f4f6fa;
+}
+
+/* ---------- 左屏 ---------- */
 .login-hero {
-  position: relative; overflow: hidden; color: #fff; padding: 52px 64px 40px;
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  padding: 46px 60px 34px;
+  display: flex;
+  flex-direction: column;
   background:
-    radial-gradient(700px 320px at 80% 0%, rgba(34, 211, 238, 0.22), transparent 60%),
-    radial-gradient(600px 400px at 10% 100%, rgba(22, 119, 255, 0.30), transparent 65%),
-    linear-gradient(140deg, #071a31 0%, #0b2b50 48%, #0d4b73 100%);
-  display: flex; flex-direction: column;
+    radial-gradient(760px 340px at 88% -6%, rgba(45, 176, 196, 0.20), transparent 62%),
+    radial-gradient(680px 420px at 4% 104%, rgba(22, 119, 255, 0.26), transparent 66%),
+    linear-gradient(148deg, #071a2f 0%, #0b2949 46%, #0d4467 100%);
 }
-.login-hero::before {
-  content: ""; position: absolute; inset: 0;
+.hero-grid {
+  position: absolute;
+  inset: 0;
   background-image:
-    linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
-  background-size: 48px 48px; mask-image: linear-gradient(180deg, #000 30%, transparent 90%);
+    linear-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 52px 52px;
+  mask-image: linear-gradient(178deg, #000 24%, transparent 88%);
+  pointer-events: none;
 }
-.brand-line { display: flex; align-items: center; gap: 14px; position: relative; z-index: 2; }
+
+.brand-line { display: flex; align-items: center; gap: 13px; position: relative; z-index: 2; }
 .logo {
-  width: 48px; height: 48px; border-radius: 13px;
-  background: linear-gradient(135deg, #3b9dff, #1fd1c5); color: #fff;
-  display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: 700;
-  box-shadow: 0 10px 26px rgba(45, 160, 255, 0.4);
+  width: 46px; height: 46px; border-radius: 12px;
+  background: linear-gradient(140deg, #3d9bff, #1ec8bd);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 24px; font-weight: 700; letter-spacing: -1px;
+  box-shadow: 0 10px 28px -8px rgba(61, 155, 255, 0.62);
 }
-.logo-name { font-size: 22px; font-weight: 700; letter-spacing: 2px; }
-.logo-sub { font-size: 10px; color: #87b4d4; letter-spacing: 1.6px; margin-top: 2px; }
-h1 { position: relative; z-index: 2; margin: 56px 0 18px; font-size: 40px; line-height: 1.3; letter-spacing: 1px; font-weight: 700; }
-.lead { position: relative; z-index: 2; max-width: 560px; color: #a8c6dd; line-height: 1.9; font-size: 14px; margin: 0; }
-.values { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; margin: 36px 0 0; }
-.value-item { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); }
-.value-item .el-icon { font-size: 20px; color: #7fd1ea; margin-top: 2px; }
-.value-item b { display: block; font-size: 14px; color: #eaf4fb; }
-.value-item span { font-size: 11px; color: #8fb6d3; }
-.flow { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; margin-top: 44px; color: #7fa8c7; flex-wrap: wrap; }
-.flow-node { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px 14px; backdrop-filter: blur(6px); }
-.flow-node div { font-size: 13px; color: #e7f2fb; }
-.flow-node small { display: block; margin-top: 3px; font-size: 11px; color: #8fb6d3; }
-.flow .el-icon { color: #6f97b6; }
-.hero-foot { position: relative; z-index: 2; margin-top: auto; padding-top: 36px; color: #6f97b6; font-size: 12px; letter-spacing: 0.5px; }
-.login-panel { display: flex; align-items: center; justify-content: center; padding: 40px 56px; }
-.form-card { width: 100%; max-width: 440px; background: #fff; border-radius: 18px; padding: 34px 36px 28px; box-shadow: 0 18px 50px rgba(15, 39, 68, 0.12); border: 1px solid #e8eef7; }
-h2 { font-size: 24px; margin: 0 0 8px; font-weight: 650; }
-.form-sub { color: #6b7a90; font-size: 13px; margin: 0 0 20px; line-height: 1.7; }
-.login-btn { width: 100%; height: 46px; font-size: 15px; margin-top: 4px; letter-spacing: 2px; }
-.login-error { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; border-radius: 8px; padding: 9px 12px; font-size: 13px; margin-bottom: 12px; }
-.demo-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.demo-item { text-align: left; border: 1px solid #e6ebf2; background: #f8fafc; border-radius: 9px; padding: 9px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 3px; transition: all 0.15s; }
-.demo-item:hover { border-color: #1677ff; background: #eff6ff; }
-.demo-role { font-size: 12px; color: #334155; font-weight: 600; }
-.demo-user { font-size: 11px; color: #1677ff; }
-.demo-pass { font-size: 10px; color: #94a3b8; }
-.tip { color: #94a3b8; font-size: 11px; margin: 10px 0 0; line-height: 1.7; }
-.tip .mono { color: #64748b; }
-@media (max-width: 1080px) {
+.logo-name { font-size: 20px; font-weight: 700; letter-spacing: 1.5px; }
+.logo-sub { font-size: 9.5px; color: #7ea9c9; letter-spacing: 2px; margin-top: 3px; }
+
+.hero-main {
+  position: relative; z-index: 2;
+  flex: 1 1 auto;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 24px 0 8px;
+}
+.eyebrow {
+  align-self: flex-start;
+  display: inline-block;
+  font-size: 11px; letter-spacing: 1.6px; color: #8fc4dd;
+  border: 1px solid rgba(143, 196, 221, 0.32);
+  border-radius: 999px; padding: 3px 12px; margin-bottom: 20px;
+}
+h1 {
+  margin: 0 0 18px;
+  font-size: 38px; line-height: 1.28; letter-spacing: 0.4px; font-weight: 700;
+}
+.lead {
+  max-width: 540px; margin: 0;
+  color: #a3c0d6; line-height: 1.95; font-size: 13.5px;
+}
+
+.values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 34px; }
+.value-item { display: flex; align-items: flex-start; gap: 10px; }
+.vi-icon {
+  width: 30px; height: 30px; border-radius: 9px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #7fd1ea; font-size: 15px;
+}
+.vi-text b { display: block; font-size: 13.5px; color: #e8f2fa; font-weight: 600; }
+.vi-text span { display: block; margin-top: 3px; font-size: 11.5px; color: #86aecb; line-height: 1.6; }
+
+.flow {
+  position: relative; z-index: 2;
+  display: flex; align-items: center; gap: 8px;
+  margin-top: 42px; flex-wrap: wrap;
+}
+.flow-node {
+  position: relative;
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 9px;
+  padding: 9px 13px 9px 12px;
+  font-size: 12.5px; color: #e2eefa;
+  display: flex; flex-direction: column; gap: 2px;
+}
+.flow-node i {
+  font-style: normal; font-size: 9.5px; color: #6f9cbb;
+  letter-spacing: 0.8px; font-variant-numeric: tabular-nums;
+}
+.flow-node small { font-size: 10.5px; color: #7fa8c5; }
+.flow-arrow { display: inline-flex; color: #5d87a6; font-size: 13px; }
+.hero-foot {
+  position: relative; z-index: 2;
+  margin-top: 30px;
+  color: #6289a6; font-size: 11.5px; letter-spacing: 0.4px;
+}
+
+/* ---------- 右屏 ---------- */
+.login-panel { display: flex; align-items: center; justify-content: center; padding: 40px 52px; }
+.form-card {
+  width: 100%; max-width: 420px;
+  background: #fff; border-radius: 16px;
+  padding: 32px 34px 26px;
+  box-shadow: 0 1px 2px rgba(16, 32, 56, 0.04), 0 24px 60px -28px rgba(16, 32, 56, 0.34);
+  border: 1px solid #eaeff7;
+}
+h2 { font-size: 22px; margin: 0 0 8px; font-weight: 650; letter-spacing: -0.2px; color: var(--text); }
+.form-sub { color: var(--muted); font-size: 12.5px; margin: 0 0 22px; line-height: 1.75; }
+.login-btn { width: 100%; height: 44px; font-size: 15px; margin-top: 6px; letter-spacing: 3px; }
+.login-error {
+  background: #fdf3f2; border: 1px solid #f3d3cf; color: #9b2c23;
+  border-radius: 8px; padding: 8px 12px; font-size: 12.5px; margin-bottom: 12px;
+}
+
+.demo-title {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin: 24px 0 8px; padding-top: 18px; border-top: 1px solid var(--line);
+}
+.demo-title span:first-child { font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.demo-title-hint { font-size: 11.5px; color: #a4b0c2; }
+
+.demo-list { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.demo-row {
+  width: 100%; display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; background: #fff; border: 0; border-bottom: 1px solid var(--line);
+  cursor: pointer; font: inherit; text-align: left;
+  transition: background 0.14s ease;
+}
+.demo-row:last-child { border-bottom: 0; }
+.demo-row:hover { background: #f6faff; }
+.demo-role { font-size: 12.5px; color: var(--text); font-weight: 500; width: 42px; flex: none; }
+.demo-user { flex: 1; font-size: 11.5px; color: var(--brand); }
+.demo-fill { font-size: 11px; color: #a4b0c2; opacity: 0; transition: opacity 0.14s ease; }
+.demo-row:hover .demo-fill { opacity: 1; color: var(--brand); }
+
+.tip { color: #98a4b6; font-size: 11.5px; margin: 12px 0 0; line-height: 1.75; }
+.tip .mono { color: #6b7a90; font-weight: 600; }
+
+@media (max-width: 1120px) {
   .login-page { grid-template-columns: 1fr; }
   .login-hero { display: none; }
-  .login-panel { padding: 24px; }
+  .login-panel { padding: 28px 20px; }
 }
 </style>

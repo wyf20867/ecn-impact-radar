@@ -1,11 +1,14 @@
 <template>
   <div class="app-root">
-    <!-- 登录态：三段式布局（左侧分组导航 + 顶栏 + 红线横幅 + 内容区） -->
-    <template v-if="authState.user">
+    <!-- 登录态：左侧分组导航 + 顶栏 + 内容区（登录页不套外壳，避免双重布局） -->
+    <template v-if="showShell">
       <aside class="app-sidebar" :class="{ 'is-collapsed': sidebarCollapsed }">
         <div class="brand" @click="router.push('/ecn')">
-          <span class="brand-logo"><el-icon :size="20"><Aim /></el-icon></span>
-          <span class="brand-name">ECN 影响雷达</span>
+          <span class="brand-logo"><el-icon :size="19"><Aim /></el-icon></span>
+          <span class="brand-text">
+            <span class="brand-name">ECN 影响雷达</span>
+            <span class="brand-sub">IMPACT RADAR</span>
+          </span>
         </div>
 
         <nav class="side-nav">
@@ -49,31 +52,17 @@
               :aria-expanded="!sidebarCollapsed"
               @click="toggleSidebar"
             >
-              <el-icon :size="17"><component :is="sidebarCollapsed ? Expand : Fold" /></el-icon>
+              <el-icon :size="16"><component :is="sidebarCollapsed ? Expand : Fold" /></el-icon>
             </button>
             <span class="crumb-root">ECN 影响雷达</span>
             <span class="crumb-sep">/</span>
             <span class="crumb-cur">{{ route.meta?.title || '工作台' }}</span>
           </div>
           <div class="top-right">
-            <span class="sys-status"><span class="sys-dot"></span>系统运行中</span>
+            <span class="svc-status"><span class="svc-dot"></span>服务正常</span>
             <span class="top-role">{{ currentRole }}</span>
           </div>
         </header>
-
-        <!-- 常驻红线横幅：顶栏下方，任何页面 / 任何角色均可见 -->
-        <div class="redline-strip">
-          <el-icon class="rl-ico"><WarningFilled /></el-icon>
-          <span class="rl-text">
-            发布必须由人点击触发，系统不会定时或后台发布
-            <span class="rl-sep">·</span>
-            PLM BOM 只读，导出数据不得改写
-            <span class="rl-sep">·</span>
-            安全件须质量部本人签，系统不得代签
-            <span class="rl-sep">·</span>
-            只在工厂内网（本地复现环境）
-          </span>
-        </div>
 
         <main class="app-content">
           <router-view v-slot="{ Component }">
@@ -85,7 +74,7 @@
       </div>
     </template>
 
-    <!-- 未登录：登录页全屏（无布局） -->
+    <!-- 未登录 / 登录页：全屏独立渲染 -->
     <template v-else>
       <router-view />
     </template>
@@ -97,7 +86,7 @@ import { computed, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  Aim, Document, Stamp, Tickets, UserFilled, SwitchButton, Fold, Expand, WarningFilled, ArrowDown,
+  Aim, Document, Stamp, Tickets, UserFilled, SwitchButton, Fold, Expand, ArrowDown,
 } from '@element-plus/icons-vue'
 import { authState, clearAuth } from '@/stores/auth'
 import { roleLabel } from '@/labels'
@@ -105,12 +94,14 @@ import { roleLabel } from '@/labels'
 const route = useRoute()
 const router = useRouter()
 
+// 登录页是独立全屏页：即使本地仍有登录态，也不套「侧栏 + 顶栏」外壳。
+const showShell = computed(() => !!authState.user && route.path !== '/login')
+
 const currentRole = computed(() => roleLabel(authState.user?.role ?? ''))
 
 // 分组导航（响应式）：
 // 业务操作对全员可见；「管理」分组仅管理员可见（用户管理）。
 // 注意：按项目红线（禁止升维成平台/系统/中台），侧栏分组不得命名为「系统/平台/中台」。
-// 原「账号 / 登录·注册」分组已移除——登录态下退出按钮已提供登出，登录页由登出后进入，无需常驻菜单项。
 interface NavItem { path: string; title: string; icon: typeof Document }
 interface NavGroup { title: string; items: NavItem[]; adminOnly?: boolean }
 const isAdmin = computed(() => (authState.user?.role ?? '') === 'ADMIN')
@@ -172,108 +163,110 @@ function onLogout(): void {
 
 /* ---------- 侧边栏 ---------- */
 .app-sidebar {
-  width: 224px;
+  width: 232px;
   flex: none;
   display: flex;
   flex-direction: column;
   background: #fff;
   border-right: 1px solid var(--line);
   overflow: hidden;
-  transition: width .22s ease, opacity .18s ease, border-color .22s ease;
+  transition: width 0.22s ease, opacity 0.18s ease, border-color 0.22s ease;
 }
 .app-sidebar.is-collapsed { width: 0; opacity: 0; border-right: 0; pointer-events: none; }
-.app-sidebar > * { flex: none; width: 224px; }
-.side-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 4px 12px 12px; }
+.app-sidebar > * { flex: none; width: 232px; }
+.side-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 2px 10px 14px; }
 
 .brand {
   display: flex; align-items: center; gap: 10px;
-  padding: 18px 20px 14px; cursor: pointer;
+  padding: 18px 16px 16px; cursor: pointer;
 }
 .brand-logo {
-  width: 34px; height: 34px; border-radius: 10px;
-  background: linear-gradient(135deg, var(--steel), var(--steel-dark));
+  width: 32px; height: 32px; border-radius: 9px;
+  background: linear-gradient(150deg, var(--steel), var(--navy-2));
   color: #fff; display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 12px -4px rgba(47, 107, 157, 0.55);
 }
-.brand-name { font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: 0.5px; }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+.brand-name { font-size: 16.5px; font-weight: 700; color: var(--text); letter-spacing: 0.2px; }
+.brand-sub { font-size: 9.5px; color: #a4b0c2; letter-spacing: 1.4px; margin-top: 3px; }
 
-/* 分组标题：框式可折叠 */
+/* 分组标题：弱化为小标签，不再做成按钮框 */
 .nav-group-title {
   display: flex; align-items: center; justify-content: space-between;
-  font-size: 13px; font-weight: 600; color: #6b7280;
-  padding: 9px 12px; margin: 10px 0 4px;
-  border: 1px solid var(--line); border-radius: 8px;
-  background: #fafafa; cursor: pointer; user-select: none;
-  transition: background .15s, border-color .15s, color .15s;
+  font-size: 11.5px; font-weight: 600; color: #98a2b3;
+  letter-spacing: 0.8px;
+  padding: 12px 10px 6px; cursor: pointer; user-select: none;
+  transition: color 0.15s;
 }
-.nav-group-title:first-child { margin-top: 4px; }
-.nav-group-title:hover { color: #4b5563; border-color: #c9dcec; background: #f7f7f9; }
-.group-arrow { font-size: 14px; color: #b7bdc9; transition: transform .2s; }
-.nav-group-title:hover .group-arrow { color: var(--steel-dark); }
+.nav-group-title:hover { color: var(--text-2); }
+.group-arrow { font-size: 12px; color: #c3cbd8; transition: transform 0.2s ease; }
 .group-arrow.open { transform: rotate(0deg); }
 .group-arrow:not(.open) { transform: rotate(-90deg); }
 
 .nav-item {
+  position: relative;
   display: flex; align-items: center; gap: 10px;
-  padding: 9px 12px; margin: 2px 0; border-radius: 8px;
-  font-size: 13.5px; color: #4b5563; cursor: pointer;
-  transition: background .15s, color .15s;
+  padding: 8px 10px; margin: 1px 0; border-radius: 8px;
+  font-size: 13.5px; color: var(--text-2); cursor: pointer;
+  transition: background 0.15s, color 0.15s;
 }
-.nav-item:hover { background: #f5f5f7; color: var(--text); }
-.nav-item.active { background: var(--nav-active-bg); color: var(--nav-active); font-weight: 600; }
-.nav-ico { font-size: 16px; }
+.nav-item:hover { background: #f5f7fb; color: var(--text); }
+.nav-item.active { background: #eef4fa; color: var(--navy-2); font-weight: 600; }
+.nav-item.active::before {
+  content: ""; position: absolute; left: -10px; top: 50%; transform: translateY(-50%);
+  width: 3px; height: 16px; border-radius: 0 3px 3px 0; background: var(--steel);
+}
+.nav-ico { font-size: 15.5px; color: #93a1b5; transition: color 0.15s; }
+.nav-item:hover .nav-ico { color: var(--text-2); }
+.nav-item.active .nav-ico { color: var(--steel); }
 
-.side-user { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid #f0f0f2; }
-.side-avatar {
-  width: 32px; height: 32px; border-radius: 50%;
-  background: linear-gradient(135deg, var(--steel), var(--steel-dark));
-  color: #fff; font-size: 14px; display: inline-flex; align-items: center; justify-content: center;
+.side-user {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; border-top: 1px solid var(--line);
+  background: #fcfdfe;
 }
-.side-user-meta { flex: 1; min-width: 0; }
-.side-user-name { font-size: 13px; font-weight: 600; color: var(--text); }
-.side-user-role { font-size: 11px; color: #9aa1ad; }
-.side-logout { color: #9aa1ad; cursor: pointer; }
+.side-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: linear-gradient(150deg, var(--steel), var(--navy-2));
+  color: #fff; font-size: 13px; font-weight: 600;
+  display: inline-flex; align-items: center; justify-content: center;
+  flex: none;
+}
+.side-user-meta { flex: 1; min-width: 0; line-height: 1.3; }
+.side-user-name { font-size: 12.5px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.side-user-role { font-size: 11px; color: var(--muted); }
+.side-logout { color: #a4b0c2; cursor: pointer; font-size: 15px; transition: color 0.15s; }
 .side-logout:hover { color: var(--danger); }
 
 /* ---------- 顶栏 + 内容 ---------- */
 .app-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .app-topbar {
-  height: 56px; flex: none; background: #fff; border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; justify-content: space-between; padding: 0 24px;
+  height: 54px; flex: none; background: #fff; border-bottom: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px; gap: 16px;
 }
-.crumbs { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.crumbs { display: flex; align-items: center; gap: 8px; font-size: 12.5px; min-width: 0; }
 .sidebar-toggle {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 28px; height: 28px; margin-right: 4px; padding: 0;
-  border: 1px solid #e8edf3; border-radius: 8px; background: #fff; color: #6b7280;
-  cursor: pointer; flex: none; transition: background .15s, color .15s, border-color .15s;
+  width: 28px; height: 28px; margin-right: 2px; padding: 0;
+  border: 1px solid var(--line); border-radius: 7px; background: #fff; color: #7b879b;
+  cursor: pointer; flex: none; transition: background 0.15s, color 0.15s, border-color 0.15s;
 }
-.sidebar-toggle:hover { background: #eef5fc; color: var(--steel); border-color: #c9dcec; }
-.crumb-root { color: #9aa1ad; }
-.crumb-sep { color: #d3d7de; }
-.crumb-cur { color: var(--text); font-weight: 600; }
-.top-right { display: flex; align-items: center; gap: 16px; font-size: 12.5px; }
-.sys-status { display: inline-flex; align-items: center; gap: 6px; color: var(--success); }
-.sys-dot {
-  width: 7px; height: 7px; border-radius: 50%; background: #22c55e;
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.15);
+.sidebar-toggle:hover { background: #f2f7fd; color: var(--steel); border-color: #cddfef; }
+.crumb-root { color: #9aa6b8; white-space: nowrap; }
+.crumb-sep { color: #d5dce6; }
+.crumb-cur { color: var(--text); font-weight: 600; white-space: nowrap; }
+
+.top-right { display: flex; align-items: center; gap: 14px; font-size: 12.5px; flex: none; }
+.svc-status { display: inline-flex; align-items: center; gap: 6px; color: #5b8a76; }
+.svc-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #35a06f;
+  box-shadow: 0 0 0 3px rgba(53, 160, 111, 0.14);
 }
-.top-role { color: var(--steel); font-weight: 600; }
-
-/* ---------- 常驻红线横幅（顶栏下方） ---------- */
-.redline-strip {
-  flex: none;
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 24px;
-  background: #fffbeb;
-  border-bottom: 1px solid #fde68a;
-  font-size: 12px; line-height: 1.6; color: #92400e;
+.top-role {
+  color: var(--navy-2); font-weight: 600;
+  background: #f1f5fa; border-radius: 6px; padding: 2px 9px;
 }
-.redline-strip .rl-ico { flex: none; color: var(--warning); font-size: 15px; }
-.redline-strip .rl-text { flex: 1; }
-.redline-strip .rl-sep { color: #d4a843; margin: 0 2px; }
 
-.app-content { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 20px 24px; }
-
-.fade-enter-active, .fade-leave-active { transition: opacity .18s; }
-.fade-enter-from, .fade-leave-to { opacity: 0; }
+.app-content { flex: 1; min-width: 0; overflow-y: auto; overflow-x: hidden; }
 </style>

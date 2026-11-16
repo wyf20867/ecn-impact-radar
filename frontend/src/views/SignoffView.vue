@@ -3,113 +3,144 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">会签</h1>
-        <p class="page-sub">四方顺序：工艺 → 质量 → 采购 → 车间；安全件须质量部本人签，管理员不得代签。</p>
+        <p class="page-desc">
+          四方顺序：工艺 → 质量 → 采购 → 车间。四方最新会签全部确认后才进入「已会签」；
+          安全件必须质量部本人签，管理员不得代签。
+        </p>
+      </div>
+      <div class="page-actions">
+        <span class="toolbar-note">当前角色：{{ roleLabel(currentRole) }}（{{ currentRole }}）</span>
+        <el-button :icon="Refresh" @click="loadEcn">刷新</el-button>
       </div>
     </div>
 
-    <div class="soft-alert warning">
-      <el-icon class="sa-ico"><Warning /></el-icon>
-      <span>会签顺序：工艺 → 质量 → 采购 → 车间；四方最新有效会签全为确认才进入 signed。安全件须质量部本人签，管理员不得代签。</span>
-    </div>
-    <div class="soft-alert info" style="margin-top: 0">
-      <el-icon class="sa-ico"><InfoFilled /></el-icon>
-      <span>signoff 是 append-only 留痕表：每次确认 / 驳回都新增一行，历史行不可改写。</span>
-    </div>
+    <div class="signoff-layout">
+      <!-- 左：待签队列 -->
+      <div class="card queue-card">
+        <div class="queue-head">
+          <span class="section-title queue-title">ECN 队列<small class="st-count">{{ displayEcn.length }}</small></span>
+          <el-switch v-model="showOnlyPending" size="small" />
+        </div>
+        <div class="queue-filter">
+          <span class="muted">{{ showOnlyPending ? '仅看待签（pending）' : '全部 ECN' }}</span>
+        </div>
 
-    <div class="card card-pad">
-      <div class="toolbar">
-        <el-switch v-model="showOnlyPending" active-text="仅看待签" inactive-text="全部 ECN" />
-        <el-button @click="loadEcn">刷新</el-button>
-      </div>
-      <el-table :data="displayEcn" border stripe size="small" highlight-current-row
-        :row-class-name="rowClass" @row-click="selectEcn">
-        <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
-        <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
-        <el-table-column label="安全件" width="90">
-          <template #default="{ row }">
-            <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
-              {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="状态" width="130">
-          <template #default="{ row }">
-            <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="100">
-          <template #default="{ row }">
-            <el-button size="small" type="primary" link @click.stop="selectEcn(row)">查看会签</el-button>
-          </template>
-        </el-table-column>
-        <template #empty>
-          <div class="empty">暂无 ECN；切到「全部 ECN」查看非待签主单。</div>
-        </template>
-      </el-table>
-    </div>
-
-    <template v-if="currentEcn">
-      <div class="card card-pad" style="margin-top: 16px">
-        <div class="section-title">{{ currentEcn.ecn_no }} · 四方会签状态</div>
-        <div class="grid grid-4">
-          <div v-for="cell in roleCells" :key="cell.role" class="card kpi" :class="kpiClass(cell.status)">
-            <div class="accent"></div>
-            <div class="label">{{ cell.label }}</div>
-            <div class="status-line">
-              <el-tag :type="signoffStatusTagType(cell.status)" size="small">{{ signoffStatusLabel(cell.status) }}</el-tag>
+        <div v-if="displayEcn.length" class="queue-list">
+          <button
+            v-for="e in displayEcn" :key="e.id" type="button"
+            class="q-item" :class="{ active: e.id === selectedId }"
+            @click="selectEcn(e)"
+          >
+            <div class="q-row">
+              <span class="q-no mono">{{ e.ecn_no }}</span>
+              <el-tag :type="statusTagType(e.status)" size="small">{{ statusLabel(e.status) }}</el-tag>
             </div>
-            <div class="approver">{{ cell.approver || '尚未签' }}</div>
+            <div class="q-title" :title="e.title ?? ''">{{ e.title || '（无标题）' }}</div>
+            <div class="q-meta">
+              <span v-if="e.safety_flag === 1" class="q-safety">安全件</span>
+              <span class="q-part mono">{{ e.part_no }}</span>
+              <span class="q-ver">{{ e.part_version }}</span>
+            </div>
+          </button>
+        </div>
+        <div v-else class="empty-state queue-empty">
+          <span class="es-icon"><el-icon><Stamp /></el-icon></span>
+          <div class="es-text">没有待签 ECN。切到「全部」可查看已完成的主单。</div>
+        </div>
+      </div>
+
+      <!-- 右：会签详情 -->
+      <div class="detail-col">
+        <template v-if="currentEcn">
+          <div class="card card-pad">
+            <div class="detail-head">
+              <div class="dh-main">
+                <div class="dh-no mono">{{ currentEcn.ecn_no }}</div>
+                <div class="dh-title">{{ currentEcn.title || '（无标题）' }}</div>
+                <div class="dh-meta">
+                  <span>{{ currentEcn.part_no }}<template v-if="currentEcn.part_version"> / {{ currentEcn.part_version }}</template></span>
+                  <span class="dh-dot">·</span>
+                  <span>{{ statusLabel(currentEcn.status) }}</span>
+                </div>
+              </div>
+              <el-tag v-if="currentEcn.safety_flag === 1" type="danger">安全件</el-tag>
+            </div>
+
+            <div class="section-title roles-title">
+              四方会签状态
+              <small>每逢确认 / 退回各留一行，历史行不可改写</small>
+            </div>
+            <div class="grid grid-4 role-grid">
+              <div
+                v-for="(cell, idx) in roleCells" :key="cell.role"
+                class="role-tile" :class="'is-' + cell.status"
+              >
+                <div class="rt-top">
+                  <span class="rt-role">{{ cell.label }}<i class="rt-step">0{{ idx + 1 }}</i></span>
+                  <el-tag :type="signoffStatusTagType(cell.status)" size="small">{{ signoffStatusLabel(cell.status) }}</el-tag>
+                </div>
+                <div class="rt-approver" :class="{ 'has-value': !!cell.approver }">
+                  {{ cell.approver || '尚未签' }}
+                </div>
+              </div>
+            </div>
+
+            <div class="opinion-block">
+              <div class="op-head">
+                <span class="op-label">{{ isEngineer ? '会签意见（签字视同清单自查通过）' : '会签意见' }}</span>
+                <span class="tip">写入 append-only 留痕</span>
+              </div>
+              <el-input
+                v-model="opinion" type="textarea" :rows="2"
+                :placeholder="isEngineer ? '填写确认理由，或说明为何要退回重算' : '填写确认理由，或说明为何退回'"
+              />
+              <div class="op-actions">
+                <el-button type="success" :icon="Select" :loading="signing" :disabled="!canSign" @click="doSign('approve')">确认</el-button>
+                <el-button type="danger" plain :icon="RefreshLeft" :loading="signing" :disabled="!canSign" @click="doSign('reject')">
+                  {{ isEngineer ? '退回重算' : '退回' }}
+                </el-button>
+                <span v-if="!canSign" class="tip op-block-hint">{{ signTip }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="card card-pad">
+            <div class="section-title">历史留痕<small>append-only，历史行不可改写</small></div>
+            <el-timeline v-if="orderedSignoffs.length">
+              <el-timeline-item
+                v-for="s in orderedSignoffs" :key="s.id"
+                :timestamp="formatTime(s.signed_at)" placement="top"
+                :type="s.status === 'approved' ? 'success' : s.status === 'rejected' ? 'danger' : 'info'"
+              >
+                <div class="trace-item">
+                  <div class="ti-head">
+                    <b>{{ roleLabel(s.role) }}</b>
+                    <span class="ti-role mono">{{ s.role }}</span>
+                    <span class="ti-sep">·</span>
+                    <span class="ti-approver">{{ s.approver || '尚未签' }}</span>
+                    <el-tag :type="signoffStatusTagType(s.status)" size="small">
+                      {{ s.status === 'rejected' ? (s.role === 'ENGINEER' ? '已退回重算' : '已退回') : signoffStatusLabel(s.status) }}
+                    </el-tag>
+                  </div>
+                  <div class="ti-opinion">{{ s.opinion || '—' }}</div>
+                </div>
+              </el-timeline-item>
+            </el-timeline>
+            <div v-else class="empty-state">
+              <span class="es-icon"><el-icon><Clock /></el-icon></span>
+              <div class="es-text">暂无会签留痕。第一位会签人确认后，此处开始逐条累积。</div>
+            </div>
+          </div>
+        </template>
+
+        <div v-else class="card card-pad">
+          <div class="empty-state">
+            <span class="es-icon"><el-icon><Stamp /></el-icon></span>
+            <div class="es-text">从左侧队列选择一份 ECN 查看会签状态。</div>
           </div>
         </div>
-
-        <div v-if="isAdmin" class="soft-alert danger" style="margin-top: 16px; margin-bottom: 0">
-          <el-icon class="sa-ico"><CircleCloseFilled /></el-icon>
-          <span>管理员不得代签：会签只能由对应角色本人提交，后端对 ADMIN 一律 403 拒绝。</span>
-        </div>
-        <div v-else-if="currentEcn.status === 'draft'" class="soft-alert warning" style="margin-top: 16px; margin-bottom: 0">
-          <el-icon class="sa-ico"><Warning /></el-icon>
-          <span>清单已退回草稿：工艺员可重算影响清单并再次提交会签。</span>
-        </div>
-        <div v-else-if="currentEcn.status !== 'pending'" class="soft-alert info" style="margin-top: 16px; margin-bottom: 0">
-          <el-icon class="sa-ico"><InfoFilled /></el-icon>
-          <span>仅待签（pending）状态可会签，当前状态不可提交意见。</span>
-        </div>
-
-        <div class="block" style="margin-top: 16px; margin-bottom: 0">
-          <el-form @submit.prevent>
-            <el-form-item label="会签意见">
-              <el-input v-model="opinion" type="textarea" :rows="2" placeholder="填写确认或驳回理由（写入 append-only 留痕）" />
-            </el-form-item>
-            <el-form-item style="margin-bottom: 0">
-              <el-button type="success" :loading="signing" :disabled="!canSign" @click="doSign('approve')">确认</el-button>
-              <el-button type="danger" :loading="signing" :disabled="!canSign" @click="doSign('reject')">驳回</el-button>
-              <span class="tip" style="margin-left: 12px">当前登录角色：{{ roleLabel(currentRole) }}（{{ currentRole }}）</span>
-            </el-form-item>
-          </el-form>
-        </div>
       </div>
-
-      <div class="card card-pad" style="margin-top: 16px">
-        <div class="section-title">历史留痕 <small>append-only，历史行不可改写</small></div>
-        <el-timeline v-if="orderedSignoffs.length">
-          <el-timeline-item v-for="s in orderedSignoffs" :key="s.id" :timestamp="formatTime(s.signed_at)"
-            placement="top" :type="s.status === 'approved' ? 'success' : s.status === 'rejected' ? 'danger' : 'info'">
-            <div class="card card-pad" style="padding: 12px 14px; box-shadow: none">
-              <p style="margin: 0 0 6px">
-                <b>{{ roleLabel(s.role) }}（{{ s.role }}）</b>
-                · {{ s.approver || '系统占位，尚未签' }}
-                <el-tag :type="signoffStatusTagType(s.status)" size="small" style="margin-left: 6px">
-                  {{ signoffStatusLabel(s.status) }}
-                </el-tag>
-              </p>
-              <p class="tip" style="margin: 0">意见：{{ s.opinion || '—' }}</p>
-            </div>
-          </el-timeline-item>
-        </el-timeline>
-        <el-empty v-else description="暂无会签留痕" :image-size="80" />
-      </div>
-    </template>
-    <el-empty v-else description="请从上方列表选择一个 ECN" :image-size="80" />
+    </div>
   </div>
 </template>
 
@@ -117,7 +148,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Warning, InfoFilled, CircleCloseFilled } from '@element-plus/icons-vue'
+import { Clock, Refresh, RefreshLeft, Select, Stamp } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
 import {
@@ -140,11 +171,21 @@ const signing = ref(false)
 
 const currentRole = computed(() => authState.user?.role ?? '')
 const isAdmin = computed(() => currentRole.value === 'ADMIN')
+// 工艺员是制单人：他那一栏的 reject 是「自查后退回重算」，不是驳回别人
+const isEngineer = computed(() => currentRole.value === 'ENGINEER')
 const isSignoffRole = computed(() => (SIGNOFF_ORDER as string[]).includes(currentRole.value))
 // ADMIN 一律禁用；只能签自己角色那一栏，且仅在 ECN 待签态开放
 const canSign = computed(() =>
   !!currentEcn.value && currentEcn.value.status === 'pending' && !isAdmin.value && isSignoffRole.value,
 )
+// 不可签时给出具体原因，避免按钮「灰着但不知道为什么」
+const signTip = computed(() => {
+  if (!currentEcn.value) return ''
+  if (isAdmin.value) return '管理员只做账号维护，不得代签任何一栏。'
+  if (!isSignoffRole.value) return '当前角色不在四方会签序列内。'
+  if (currentEcn.value.status !== 'pending') return '该主单不在「待签」状态，会签入口已关闭。'
+  return ''
+})
 
 // 四方状态：每个角色取最新一条「非 pending」有效会签（seed 预置的 pending 占位不算已签）
 const roleCells = computed(() => SIGNOFF_ORDER.map((role) => {
@@ -159,17 +200,7 @@ const roleCells = computed(() => SIGNOFF_ORDER.map((role) => {
   }
 }))
 
-function kpiClass(status: string): string {
-  if (status === 'approved') return 'success'
-  if (status === 'rejected') return 'danger'
-  return ''
-}
-
 const orderedSignoffs = computed(() => signoffs.value.slice().sort((a, b) => a.id - b.id))
-
-function rowClass({ row }: { row: Ecn }): string {
-  return row.id === selectedId.value ? 'selected-row' : ''
-}
 
 async function loadEcn(): Promise<void> {
   try {
@@ -219,7 +250,7 @@ async function doSign(action: SignoffAction): Promise<void> {
       opinion: opinion.value || null,
     })
     // 后端 hint.next 会说明「仍有角色待签」或「已退回草稿可重算」或「四方齐签进入 signed」
-    ElMessage.success(result.hint?.next || (action === 'approve' ? '已确认' : '已驳回'))
+    ElMessage.success(result.hint?.next || (action === 'approve' ? '已确认' : isEngineer.value ? '已退回草稿，可重算后再次提交' : '已驳回'))
     opinion.value = ''
     await loadEcn()
     await fetchSignoffs()
@@ -232,6 +263,87 @@ async function doSign(action: SignoffAction): Promise<void> {
 </script>
 
 <style scoped>
-:deep(.selected-row) { background: #ecf5ff; }
-.block { margin-bottom: 16px; }
+/* 左队列 / 右详情的审签台布局 */
+.signoff-layout {
+  display: grid;
+  grid-template-columns: 336px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+/* ---------- 左：待签队列 ---------- */
+.queue-card { padding: 16px 14px 10px; position: sticky; top: 0; }
+.queue-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 4px; }
+.queue-title { margin-bottom: 0; }
+.queue-filter { padding: 4px 4px 10px; font-size: 12px; }
+.queue-list { display: flex; flex-direction: column; gap: 6px; max-height: calc(100vh - 260px); overflow-y: auto; padding-right: 2px; }
+
+.q-item {
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #fff;
+  border-radius: 9px;
+  padding: 10px 12px;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+.q-item:hover { border-color: #cfdcec; background: #fbfdff; }
+.q-item.active {
+  border-color: #b5d0ee;
+  background: #f4f9ff;
+  box-shadow: inset 3px 0 0 var(--steel);
+}
+.q-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.q-no { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-title {
+  margin-top: 5px; font-size: 13px; font-weight: 600; color: var(--text);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.q-meta { display: flex; align-items: center; gap: 8px; margin-top: 5px; font-size: 11.5px; color: var(--muted); }
+.q-safety {
+  color: #9b2c23; background: #fceeec; border-radius: 5px;
+  padding: 0 6px; font-size: 11px; font-weight: 500; line-height: 17px;
+}
+.q-part { font-size: 11px; }
+.q-ver::before { content: "· "; }
+.queue-empty { padding: 26px 10px; }
+
+/* ---------- 右：详情 ---------- */
+.detail-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dh-no { font-size: 12px; color: var(--muted); letter-spacing: 0.2px; }
+.dh-title { font-size: 17px; font-weight: 650; color: var(--text); margin-top: 4px; line-height: 1.4; }
+.dh-meta { font-size: 12.5px; color: var(--muted); margin-top: 5px; }
+.dh-dot { margin: 0 6px; color: #c3cbd8; }
+
+.roles-title { margin: 18px 0 12px; }
+.role-grid { gap: 12px; }
+
+.opinion-block { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 16px; }
+.op-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.op-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
+.op-actions { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.op-block-hint { margin-left: 2px; }
+
+/* ---------- 历史留痕 ---------- */
+.trace-item { padding: 2px 0 2px 0; }
+.ti-head { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-size: 13px; color: var(--text); }
+.ti-role { font-size: 10.5px; color: #a4b0c2; letter-spacing: 0.3px; }
+.ti-sep { color: #d5dce6; }
+.ti-approver { color: var(--text-2); }
+.ti-opinion {
+  margin-top: 6px; font-size: 12.5px; color: var(--text-2); line-height: 1.6;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 7px;
+  padding: 8px 11px;
+}
+
+@media (max-width: 1180px) {
+  .signoff-layout { grid-template-columns: 1fr; }
+  .queue-card { position: static; }
+  .queue-list { max-height: 260px; }
+  .role-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 </style>

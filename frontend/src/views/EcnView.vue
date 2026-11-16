@@ -3,84 +3,112 @@
     <div class="page-head">
       <div>
         <h1 class="page-title">ECN 录入</h1>
-        <p class="page-sub">工艺员建立工程变更主单；仅工艺员可新增 / 修改 / 删除，其余角色只读。</p>
+        <p class="page-desc">
+          工艺变更单建单入口。草稿态可编辑、可删除；提交会签后清单锁定，状态只能随流程前进。
+          <span class="muted">当前角色：{{ currentRoleName }}</span>
+        </p>
       </div>
-      <div class="tag-group">
-        <span v-for="s in STATUS_OPTIONS" :key="s.value" class="chip">
-          <span class="dot" :class="statusDot(s.value)"></span>{{ s.label }}（{{ s.value }}）
-        </span>
+      <div class="page-actions">
+        <el-button v-if="isEngineer" type="primary" :icon="Plus" @click="openCreate">新增 ECN</el-button>
       </div>
-    </div>
-
-    <!-- 只读提示：写操作受后端 require_engineer 门禁，管理员也不获得写权 -->
-    <div v-if="!isEngineer" class="soft-alert info">
-      <el-icon class="sa-ico"><InfoFilled /></el-icon>
-      <span>当前角色只读：仅工艺员（ENGINEER）可新增 / 修改 / 删除 ECN 要点。</span>
     </div>
 
     <div class="card card-pad">
       <div class="toolbar">
-        <el-input v-model="filters.part_no" placeholder="按 part_no 精确筛选" clearable style="width: 240px" />
-        <el-select v-model="filters.status" placeholder="全部状态" clearable style="width: 170px">
+        <el-input
+          v-model="filters.part_no"
+          placeholder="按零件号精确筛选"
+          clearable
+          style="width: 240px"
+          @keyup.enter="reload"
+        >
+          <template #prefix><el-icon><Search /></el-icon></template>
+        </el-input>
+        <el-select v-model="filters.status" placeholder="全部状态" clearable style="width: 160px">
           <el-option v-for="s in STATUS_OPTIONS" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
-        <el-button type="primary" @click="reload">查询</el-button>
-        <el-button v-if="isEngineer" type="success" @click="openCreate">新增 ECN</el-button>
+        <el-button :icon="Search" @click="reload">查询</el-button>
       </div>
 
-      <el-table :data="list" v-loading="loading" border stripe>
-        <el-table-column prop="ecn_no" label="ECN 编号" width="160" />
-        <el-table-column prop="title" label="标题" min-width="180" show-overflow-tooltip />
-        <el-table-column prop="part_no" label="零件号" width="140" />
-        <el-table-column prop="part_version" label="版本" width="80" />
-        <el-table-column label="安全件" width="90">
+      <el-table :data="list" v-loading="loading" :row-key="(r: Ecn) => r.id">
+        <el-table-column prop="ecn_no" label="ECN 编号" width="196" show-overflow-tooltip>
+          <template #default="{ row }"><span class="mono ecn-no">{{ row.ecn_no }}</span></template>
+        </el-table-column>
+        <el-table-column prop="title" label="标题" min-width="170" show-overflow-tooltip />
+        <el-table-column label="零件号 / 版本" width="186" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="mono part-no">{{ row.part_no }}</span>
+            <span v-if="row.part_version" class="ver-inline">{{ row.part_version }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="件类" width="86">
           <template #default="{ row }">
             <el-tag :type="row.safety_flag === 1 ? 'danger' : 'info'" size="small">
               {{ row.safety_flag === 1 ? '安全件' : '普通件' }}
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="120">
+        <el-table-column label="状态" width="106">
           <template #default="{ row }">
             <el-tag :type="statusTagType(row.status)" size="small">{{ statusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="created_by" label="创建人" width="120" />
-        <el-table-column label="创建时间" width="170">
-          <template #default="{ row }">{{ formatTime(row.created_at) }}</template>
-        </el-table-column>
-        <el-table-column label="操作" width="250" fixed="right">
+        <el-table-column v-if="!compact" label="建单" width="176">
           <template #default="{ row }">
-            <el-button size="small" @click="goImpact(row.id)">进入核对</el-button>
-            <el-button v-if="isEngineer" size="small" type="primary" :disabled="row.status !== 'draft'" @click="openEdit(row)">编辑</el-button>
-            <el-button v-if="isEngineer" size="small" type="danger" :disabled="row.status !== 'draft'" @click="onDelete(row)">删除</el-button>
+            <div class="build-cell">
+              <span class="bc-name">{{ creatorName(row.created_by) }}</span>
+              <span class="bc-time mono">{{ formatTime(row.created_at) }}</span>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="168" fixed="right">
+          <template #default="{ row }">
+            <div class="row-actions">
+              <el-button link type="primary" @click="goImpact(row.id)">进入核对</el-button>
+              <span class="sep" />
+              <el-button v-if="isEngineer" link :disabled="row.status !== 'draft'" @click="openEdit(row)">编辑</el-button>
+              <el-button
+                v-if="isEngineer" link type="danger"
+                :disabled="row.status !== 'draft'" @click="onDelete(row)"
+              >删除</el-button>
+            </div>
           </template>
         </el-table-column>
         <template #empty>
-          <div class="empty">暂无 ECN 主单，点击「新增 ECN」建立第一份草稿。</div>
+          <div class="empty-state">
+            <span class="es-icon"><el-icon><DocumentAdd /></el-icon></span>
+            <div class="es-text">{{ isEngineer ? '暂无 ECN 主单，点击右上角「新增 ECN」建立第一份草稿。' : '暂无 ECN 主单。建单由工艺员完成。' }}</div>
+          </div>
         </template>
       </el-table>
 
-      <el-pagination class="pager" background layout="total, sizes, prev, pager, next"
-        :total="total" v-model:current-page="page" v-model:page-size="pageSize"
-        :page-sizes="[10, 20, 50]" @current-change="fetchList" @size-change="reload" />
+      <div class="pager">
+        <el-pagination
+          background
+          layout="total, sizes, prev, pager, next"
+          :total="total" v-model:current-page="page" v-model:page-size="pageSize"
+          :page-sizes="[10, 20, 50]" @current-change="fetchList" @size-change="reload"
+        />
+      </div>
     </div>
 
     <!-- 新增 / 编辑弹窗（复用同一表单，抽屉 / 对话框不算页面） -->
     <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增 ECN' : '编辑 ECN 要点'" width="560px">
-      <el-form ref="formRef" :model="formData" :rules="formRules" label-width="100px">
+      <el-form ref="formRef" :model="formData" :rules="formRules" label-position="top">
         <el-form-item label="ECN 编号" prop="ecn_no">
           <el-input v-model="formData.ecn_no" :disabled="editingId !== null" placeholder="唯一编号，如 ECN-2026-001" />
         </el-form-item>
-        <el-form-item label="标题" prop="title"><el-input v-model="formData.title" /></el-form-item>
-        <el-form-item label="零件号" prop="part_no"><el-input v-model="formData.part_no" /></el-form-item>
-        <el-form-item label="零件版本" prop="part_version"><el-input v-model="formData.part_version" /></el-form-item>
+        <el-form-item label="标题" prop="title"><el-input v-model="formData.title" placeholder="一句话说明本次变更" /></el-form-item>
+        <div class="grid grid-2 form-row">
+          <el-form-item label="零件号" prop="part_no"><el-input v-model="formData.part_no" placeholder="如 B1-CAL-4821" /></el-form-item>
+          <el-form-item label="零件版本" prop="part_version"><el-input v-model="formData.part_version" placeholder="如 A" /></el-form-item>
+        </div>
         <el-form-item label="变更摘要" prop="summary">
-          <el-input v-model="formData.summary" type="textarea" :rows="2" />
+          <el-input v-model="formData.summary" type="textarea" :rows="3" placeholder="写在图纸 / 规格上到底改了什么" />
         </el-form-item>
         <el-form-item label="安全件标记" prop="safety_flag">
           <!-- safety_flag 后端是 0/1 整数，开关用 boolean，保存时转换 -->
-          <el-switch v-model="safetySwitch" active-text="安全件" inactive-text="普通件" />
+          <el-switch v-model="safetySwitch" active-text="安全件（须质量部本人签）" inactive-text="普通件" />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -95,13 +123,16 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { InfoFilled } from '@element-plus/icons-vue'
+import { DocumentAdd, Plus, Search } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
-import { STATUS_OPTIONS, statusLabel, statusTagType, statusDot, formatTime } from '@/labels'
+import { useCompact } from '@/composables/useCompact'
+import { STATUS_OPTIONS, statusLabel, statusTagType, formatTime, creatorName, roleLabel } from '@/labels'
 import type { Ecn, EcnCreatePayload, EcnUpdatePayload } from '@/types'
 
 const router = useRouter()
+// 窄屏隐藏「建单」列，避免固定操作列遮挡相邻列
+const { compact } = useCompact()
 const loading = ref(false)
 const saving = ref(false)
 const list = ref<Ecn[]>([])
@@ -110,7 +141,9 @@ const page = ref(1)
 const pageSize = ref(10)
 const filters = reactive<{ part_no: string; status: string }>({ part_no: '', status: '' })
 
+// 建单 / 改 / 删仅工艺员（后端同样只对草稿 + 工艺员开放）
 const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
+const currentRoleName = computed(() => roleLabel(authState.user?.role ?? ''))
 
 async function fetchList(): Promise<void> {
   loading.value = true
@@ -233,5 +266,15 @@ function goImpact(id: number): void {
 </script>
 
 <style scoped>
-.pager { margin-top: 16px; justify-content: flex-end; }
+.ecn-no { font-size: 11.5px; color: var(--text-2); }
+.part-no { font-size: 12.5px; color: var(--text); font-weight: 500; }
+.ver-inline {
+  display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 5px;
+  background: #f2f5fa; color: var(--text-2);
+  font-size: 11px; line-height: 18px; font-family: "JetBrains Mono", Consolas, monospace;
+}
+.build-cell { display: flex; flex-direction: column; line-height: 1.45; }
+.bc-name { font-size: 12.5px; color: var(--text-2); }
+.bc-time { font-size: 11px; color: var(--muted); }
+.form-row :deep(.el-form-item) { margin-bottom: 18px; }
 </style>

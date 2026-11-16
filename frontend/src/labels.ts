@@ -1,4 +1,5 @@
 import type { Role } from '@/types'
+import { displayName } from '@/stores/userNames'
 
 // 与 backend/app/constants.py 对齐的展示映射，集中管理，避免各页面重复与跑偏。
 export type TagType = 'success' | 'info' | 'warning' | 'danger' | 'primary'
@@ -49,6 +50,12 @@ export function roleLabel(role: string): string {
   return ROLE_LABELS[role] ?? role
 }
 
+// 创建人展示名：created_by 存登录名用于留痕，仅展示层映射到中文姓名；
+// 映射集中在 stores/userNames，与用户管理页姓名列保持一致；未映射账号原样显示。
+export function creatorName(username: string | null | undefined): string {
+  return displayName(username)
+}
+
 // 会签顺序：工艺 → 质量 → 采购 → 车间（与 backend/app/constants.py 一致）
 export const SIGNOFF_ORDER: Role[] = ['ENGINEER', 'QUALITY', 'PURCHASE', 'WORKSHOP']
 
@@ -68,10 +75,10 @@ export function homeRouteForRole(role: string): string {
 }
 
 export const OBJECT_TYPE_OPTIONS = [
-  { value: 'BOM_NODE', label: 'BOM 节点（必列）' },
-  { value: 'WORK_INSTRUCTION', label: '作业指导书（必列）' },
-  { value: 'PROCESS_CARD', label: '工序卡' },
-  { value: 'GAUGE_LIST', label: '检具清单' },
+  { value: 'BOM_NODE', label: 'BOM 节点 · 清单至少 1 条' },
+  { value: 'WORK_INSTRUCTION', label: '作业指导书 · 清单至少 1 条' },
+  { value: 'PROCESS_CARD', label: '工序卡 · 可选' },
+  { value: 'GAUGE_LIST', label: '检具清单 · 可选' },
 ] as const
 const OBJECT_TYPE_LABELS: Record<string, string> = {
   BOM_NODE: 'BOM 节点', WORK_INSTRUCTION: '作业指导书',

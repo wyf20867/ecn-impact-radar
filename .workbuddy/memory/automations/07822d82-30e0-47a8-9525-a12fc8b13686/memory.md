@@ -2,7 +2,7 @@
 
 ## 任务（2026-11-14 触发，2026-11-16 复跑）
 D6b 阶段管理员侧栏分组原名「系统」踩红线（禁止升维成平台/系统/中台），已改名为「管理」。
-需重拍 `docs/screenshots/d6_users_admin.png` 刷新证据。
+需重拍 `docs/assets/screenshots/d6_users_admin.png` 刷新证据。
 
 ## 执行结果（2026-11-16 09:52 复跑）
 - 环境：Playwright 1.65.1（`/tmp/ecnshot/shot.mjs`，`channel:'msedge'` 驱动系统 Edge）+ 前端 5173 / 后端 8000 均已在监听，直接复用。
