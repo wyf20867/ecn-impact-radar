@@ -5,110 +5,128 @@
         <h1 class="page-title">用户管理</h1>
         <p class="page-desc">
           维护登录账号与角色。<b>角色决定权责</b>：谁能建单、谁能签哪一栏、谁能发布。
-          演示账号不可删除，且至少保留一个管理员。
+          账号字段限于用户名 / 姓名 / 角色（业务表固定为 6 张，不新增启用状态位）。
         </p>
       </div>
       <div class="page-actions">
+        <el-button :icon="Refresh" @click="refreshAll">刷新</el-button>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
       </div>
     </div>
 
-    <div class="card card-pad">
-      <div class="toolbar">
-        <el-select v-model="filters.role" placeholder="全部角色" clearable style="width: 168px">
-          <el-option v-for="r in ROLE_OPTIONS_FULL" :key="r.value" :label="r.label" :value="r.value" />
-        </el-select>
-        <el-input
-          v-model="filters.keyword"
-          placeholder="用户名 / 姓名"
-          clearable
-          style="width: 220px"
-          @keyup.enter="onSearch"
-        >
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
-        <el-button :icon="Search" @click="onSearch">查询</el-button>
-        <el-button :icon="Refresh" @click="onReset">重置</el-button>
-      </div>
-
-      <el-table :data="list" v-loading="loading">
-        <el-table-column prop="id" label="工号" width="76" align="center">
-          <template #default="{ row }"><span class="mono userId">{{ row.id }}</span></template>
-        </el-table-column>
-        <el-table-column prop="username" label="用户名" min-width="150">
-          <template #default="{ row }"><span class="mono username">{{ row.username }}</span></template>
-        </el-table-column>
-        <el-table-column label="姓名" min-width="120">
-          <template #default="{ row }">{{ displayName(row.username) }}</template>
-        </el-table-column>
-        <el-table-column label="角色" min-width="120">
-          <template #default="{ row }">
-            <el-tag :type="roleTagType(row.role)" size="small">{{ roleLabel(row.role) }}</el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" min-width="170">
-          <template #default="{ row }"><span class="mono time">{{ formatTime(row.created_at) }}</span></template>
-        </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
-          <template #default="{ row }">
-            <div class="row-actions">
-              <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-              <span class="sep" />
-              <el-button
-                link type="danger"
-                :disabled="row.id === authState.user?.id || isProtected(row.username)"
-                @click="onDelete(row)"
-              >删除</el-button>
+    <div class="card tabs-card">
+      <el-tabs v-model="activeTab" class="page-tabs">
+        <!-- 页签一：账号与角色 -->
+        <el-tab-pane label="用户管理" name="users">
+          <div class="tab-body">
+            <div class="toolbar">
+              <el-select v-model="filters.role" placeholder="全部角色" clearable style="width: 168px" @change="onSearch">
+                <el-option v-for="r in ROLE_OPTIONS_FULL" :key="r.value" :label="r.label" :value="r.value" />
+              </el-select>
+              <el-input
+                v-model="filters.keyword"
+                placeholder="用户名 / 姓名"
+                clearable
+                style="width: 240px"
+                @keyup.enter="onSearch"
+                @clear="onSearch"
+              >
+                <template #append>
+                  <el-button :icon="Search" @click="onSearch" />
+                </template>
+              </el-input>
+              <el-button v-if="hasFilter" link type="primary" @click="onReset">清空筛选</el-button>
+              <span class="toolbar-note count-note">共 {{ total }} 个账号</span>
             </div>
-          </template>
-        </el-table-column>
-        <template #empty>
-          <div class="empty-state">
-            <span class="es-icon"><el-icon><UserFilled /></el-icon></span>
-            <div class="es-text">没有符合条件的账号，调整筛选条件或新增用户。</div>
-          </div>
-        </template>
-      </el-table>
 
-      <div class="pager">
-        <el-pagination
-          v-model:current-page="page"
-          v-model:page-size="pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          background
-          @size-change="onSearch"
-          @current-change="reload"
-        />
-      </div>
-    </div>
+            <el-table :data="list" v-loading="loading">
+              <el-table-column prop="id" label="工号" width="76" align="center">
+                <template #default="{ row }"><span class="mono userId">{{ row.id }}</span></template>
+              </el-table-column>
+              <el-table-column prop="username" label="用户名" min-width="150">
+                <template #default="{ row }"><span class="mono username">{{ row.username }}</span></template>
+              </el-table-column>
+              <el-table-column label="姓名" min-width="120">
+                <template #default="{ row }">{{ displayName(row.username) }}</template>
+              </el-table-column>
+              <el-table-column label="角色" min-width="150">
+                <template #default="{ row }">
+                  <el-tag :type="roleTagType(row.role)" size="small">{{ roleLabel(row.role) }}</el-tag>
+                  <span class="role-code mono">{{ row.role }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="created_at" label="创建时间" min-width="170">
+                <template #default="{ row }"><span class="mono time">{{ formatTime(row.created_at) }}</span></template>
+              </el-table-column>
+              <el-table-column label="操作" width="150" fixed="right">
+                <template #default="{ row }">
+                  <div class="row-actions">
+                    <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                    <span class="sep" />
+                    <el-button
+                      link type="danger"
+                      :disabled="row.id === authState.user?.id || isProtected(row.username)"
+                      @click="onDelete(row)"
+                    >删除</el-button>
+                  </div>
+                </template>
+              </el-table-column>
+              <template #empty>
+                <div class="empty-state">
+                  <span class="es-icon"><el-icon><UserFilled /></el-icon></span>
+                  <div class="es-text">没有符合条件的账号，调整筛选条件或新增用户。</div>
+                </div>
+              </template>
+            </el-table>
 
-    <!-- 用户管理操作日志：浏览器本地留痕，不新增业务表 -->
-    <div class="card card-pad audit-card">
-      <div class="section-title">
-        <span>操作日志<small class="st-count">仅本机浏览器留痕，共 {{ auditList.length }} 条</small></span>
-        <span class="audit-actions">
-          <el-button size="small" :icon="Refresh" @click="loadAudit">刷新</el-button>
-          <el-button size="small" type="danger" plain :disabled="auditList.length === 0" @click="clearAudit">清空</el-button>
-        </span>
-      </div>
-      <el-table :data="auditList" size="small" max-height="260">
-        <el-table-column prop="at" label="时间" width="160">
-          <template #default="{ row }"><span class="mono time">{{ row.at }}</span></template>
-        </el-table-column>
-        <el-table-column prop="action" label="动作" width="100" />
-        <el-table-column prop="username" label="账号" min-width="130">
-          <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
-        </el-table-column>
-        <el-table-column prop="detail" label="变更内容" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="operator" label="操作人" width="120" />
-        <template #empty>
-          <div class="empty-state audit-empty">
-            <div class="es-text">暂无操作记录。新建 / 编辑 / 删除用户后自动记录。</div>
+            <div class="pager">
+              <el-pagination
+                v-model:current-page="page"
+                v-model:page-size="pageSize"
+                :total="total"
+                :page-sizes="[10, 20, 50]"
+                layout="total, sizes, prev, pager, next"
+                background
+                @size-change="onSearch"
+                @current-change="reload"
+              />
+            </div>
           </div>
-        </template>
-      </el-table>
+        </el-tab-pane>
+
+        <!-- 页签二：操作日志（浏览器本地留痕，不新增业务表） -->
+        <el-tab-pane label="操作日志" name="audit">
+          <div class="tab-body">
+            <div class="toolbar">
+              <span class="toolbar-note">仅在当前浏览器留痕，共 {{ auditList.length }} 条；新建 / 编辑 / 删除账号后自动记录。</span>
+              <div class="toolbar-actions">
+                <el-button size="small" :icon="Refresh" @click="loadAudit">刷新</el-button>
+                <el-button size="small" type="danger" plain :disabled="auditList.length === 0" @click="clearAudit">清空</el-button>
+              </div>
+            </div>
+
+            <el-table :data="auditList" size="small" max-height="440">
+              <el-table-column prop="at" label="时间" width="176">
+                <template #default="{ row }"><span class="mono time">{{ row.at }}</span></template>
+              </el-table-column>
+              <el-table-column prop="action" label="动作" width="110">
+                <template #default="{ row }"><span class="audit-action">{{ row.action }}</span></template>
+              </el-table-column>
+              <el-table-column prop="username" label="账号" min-width="140">
+                <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
+              </el-table-column>
+              <el-table-column prop="detail" label="变更内容" min-width="260" show-overflow-tooltip />
+              <el-table-column prop="operator" label="操作人" width="130" />
+              <template #empty>
+                <div class="empty-state">
+                  <span class="es-icon"><el-icon><Document /></el-icon></span>
+                  <div class="es-text">暂无操作记录。新建 / 编辑 / 删除用户后自动记录在本机浏览器。</div>
+                </div>
+              </template>
+            </el-table>
+          </div>
+        </el-tab-pane>
+      </el-tabs>
     </div>
 
     <!-- 新增 / 编辑对话框 -->
@@ -138,9 +156,9 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
-import { Plus, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
+import { Document, Plus, Refresh, Search, UserFilled } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
 import { userAudit, type UserAuditEntry } from '@/stores/userAudit'
@@ -164,12 +182,16 @@ function roleTagType(r: string): 'primary' | 'success' | 'warning' | 'info' | 'd
   return ROLE_TAGS[r] ?? 'info'
 }
 
+// 当前页签：账号维护 / 操作日志（日志不再作为下方堆叠卡片）
+const activeTab = ref<'users' | 'audit'>('users')
+
 const list = ref<UserInfo[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
 const filters = reactive({ role: '', keyword: '' })
+const hasFilter = computed(() => !!filters.role || !!filters.keyword.trim())
 
 // 演示账号受保护：删除会破坏 90 秒演示的预置角色闭环
 const PROTECTED = new Set(['engineer1', 'quality1', 'purchase1', 'workshop1', 'admin1'])
@@ -275,6 +297,7 @@ async function submit(): Promise<void> {
     }
     dialog.value = false
     await reload()
+    loadAudit()
   } finally {
     submitting.value = false
   }
@@ -299,15 +322,21 @@ async function onDelete(row: UserInfo): Promise<void> {
     })
     ElMessage.success('用户已删除')
     await reload()
+    loadAudit()
   } catch {
     // http.ts 已统一提示（如「不能删除自己」「演示账号不可删除」「至少保留一个管理员」）
   }
 }
 
-// ---------- 用户管理操作日志（本地留痕，不新增业务表） ----------
+// ---------- 操作日志（本地留痕，不新增业务表） ----------
 const auditList = ref<UserAuditEntry[]>([])
 function loadAudit(): void {
   auditList.value = userAudit.list()
+}
+function refreshAll(): void {
+  void reload()
+  loadAudit()
+  ElMessage.success('已刷新')
 }
 function clearAudit(): void {
   ElMessageBox.confirm('确认清空本浏览器的用户管理操作日志？', '清空日志', { type: 'warning' })
@@ -326,11 +355,26 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* 卡片内页签：标签贴卡片上沿，分隔线贯通整卡宽度 */
+.tabs-card { padding: 0; overflow: hidden; }
+.page-tabs :deep(.el-tabs__header) { margin: 0; padding: 2px 20px 0; }
+.page-tabs :deep(.el-tabs__nav-wrap::after) { height: 1px; background: var(--line); }
+.page-tabs :deep(.el-tabs__item) {
+  height: 46px;
+  font-size: 14.5px; font-weight: 500; color: var(--text-2);
+  padding: 0 18px;
+}
+.page-tabs :deep(.el-tabs__item:hover) { color: var(--brand); }
+.page-tabs :deep(.el-tabs__item.is-active) { color: var(--brand); font-weight: 600; }
+.page-tabs :deep(.el-tabs__active-bar) { height: 2px; border-radius: 2px; background: var(--brand); }
+.page-tabs :deep(.el-tabs__content) { padding: 0; }
+
+.tab-body { padding: 18px 20px 20px; }
+
 .userId { color: var(--muted); }
 .username { color: var(--text); font-weight: 500; }
 .time { color: var(--muted); }
-.audit-card { margin-top: 16px; }
-.audit-card :deep(.section-title) { margin-bottom: 12px; }
-.audit-actions { display: inline-flex; gap: 8px; }
-.audit-empty { padding: 22px 0; }
+.role-code { font-size: 10.5px; color: #a4b0c2; margin-left: 7px; letter-spacing: 0.3px; }
+.count-note { margin-left: 4px; }
+.audit-action { color: var(--text-2); font-weight: 500; }
 </style>
