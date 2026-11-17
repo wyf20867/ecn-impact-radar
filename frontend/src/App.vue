@@ -88,7 +88,7 @@ import { ElMessage } from 'element-plus'
 import {
   Aim, Document, Stamp, Tickets, UserFilled, SwitchButton, Fold, Expand, ArrowDown,
 } from '@element-plus/icons-vue'
-import { authState, clearAuth } from '@/stores/auth'
+import { authState, clearAuth, markAuthSwitch } from '@/stores/auth'
 import { roleLabel } from '@/labels'
 
 const route = useRoute()
@@ -152,6 +152,7 @@ function go(item: NavItem): void {
 
 // 退出只清本地登录态，不触发任何后台写操作。
 function onLogout(): void {
+  markAuthSwitch()
   clearAuth()
   ElMessage.success('已退出登录')
   void router.push('/login')

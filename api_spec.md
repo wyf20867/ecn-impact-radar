@@ -20,15 +20,21 @@
 | POST | `/auth/register` | 注册（密码哈希存储） | 否 |
 | POST | `/auth/login` | 登录，返回 JWT | 否 |
 | GET/POST | `/ecn` | 列表（分页 + 按 `part_no` / `status` 筛选）、新增 | 否 |
+| GET | `/ecn/next-no` | 建议下一个 ECN 编号（当前年 + 最大序号 +1），供新增自动填充 | 否 |
+| GET | `/ecn/part-candidates` | 零件号 / 版本候选（去重排序），供新增模糊查询 | 否 |
 | GET/PUT/DELETE | `/ecn/{id}` | 详情、修改、删除 | 否 |
 | POST | `/ecn/{id}/submit` | 提交会签：`draft → pending` | **是** |
+| POST | `/ecn/{id}/withdraw` | 撤回提交：`pending → draft`；仅工艺员、仅本轮无任何会签表态。**不写 signoff**，只记台账事件「撤回提交」（与「退回」区分：退回是会签人撤回已确认的表态，必须写留痕） | **是** |
 | POST | `/ecn/{id}/publish` | 发布换版：`logged → published` | **是，禁止自动调用** |
 | GET/POST | `/impact-items?ecn_id=` | 影响项列表（分页）、新增 | 否 |
+| GET | `/impact-items/bom-rows?part_no=` | 只读 BOM 快照按零件号定位行号与父子关系（不写 PLM） | 否 |
 | PUT/DELETE | `/impact-items/{id}` | 增删改影响项 | 否 |
+| GET | `/docs/candidates` | 已登记依据文件 + 页码候选（只读 `doc_index`），供模糊选择 | 否 |
 | GET | `/docs/search?q=&part_no=&top_k=` | **D5 真实 MCP RAG**：经 `doc_search` 返回文件 + 页码 + 分块 + `preview_url` | 否 |
 | GET | `/docs/preview?file_name=&page=` | 按依据出处返回该页原文（只读校验 `doc_index` 登记，标注模拟数据） | 否 |
 | GET/POST | `/signoffs?ecn_id=` | 会签记录、确认 / 驳回 | **是** |
 | GET/POST | `/change-logs?ecn_id=` | 台账列表、登记 | 是 |
+| GET | `/audit/history` | 只读汇总现有 4 张表的历史操作留痕（建单/影响项/会签/台账），不新增表 | 否 |
 
 ### D5 文档检索契约（2026-11-13 已落地）
 

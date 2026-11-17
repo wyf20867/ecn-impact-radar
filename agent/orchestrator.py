@@ -46,7 +46,7 @@ import a5_signoff_ledger
 
 # 演示默认文本：不含 ECN 编号，A1 会补带时间戳的唯一 ecn_no，保证重复运行幂等
 DEFAULT_TEXT = (
-    "本地复现用模拟数据｜DEMO-PART-001 版本 A 密封圈装配扭矩由 25N·m "
+    "本地复现用模拟数据｜B1-CAL-4821 版本 A 密封圈装配扭矩由 25N·m "
     "调整为 30N·m，需同步修订作业指导书"
 )
 

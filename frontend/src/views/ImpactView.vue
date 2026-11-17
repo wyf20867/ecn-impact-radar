@@ -79,7 +79,7 @@
           </template>
         </el-table-column>
         <el-table-column v-if="!compact" prop="source" label="来源" width="88">
-          <template #default="{ row }"><span class="src-text">{{ row.source }}</span></template>
+          <template #default="{ row }"><span class="src-text">{{ row.source === 'agent' ? '智能体' : '人工' }}</span></template>
         </el-table-column>
         <el-table-column label="状态" width="94">
           <template #default="{ row }">
@@ -120,22 +120,27 @@
           </el-select>
         </el-form-item>
         <el-form-item label="影响对象" prop="object_ref">
-          <el-input v-model="formData.object_ref" placeholder="零件号 / 工序号 / 文件名，如 B1-CAL-4821-02" />
+          <el-autocomplete v-model="formData.object_ref" :fetch-suggestions="queryBomObjects" placeholder="零件号 / 工序号 / 文件名，如 B1-CAL-4821-02（可模糊查找，自动带出 BOM 行号）" clearable style="width: 100%" @input="locateBomRows" @select="onBomObjectSelect" />
         </el-form-item>
         <div class="grid grid-2 form-row">
           <el-form-item label="依据文件" prop="evidence_file">
-            <el-input v-model="formData.evidence_file" placeholder="如 WI-B1-CAL-4821-A.pdf" />
+            <el-autocomplete v-model="formData.evidence_file" :fetch-suggestions="queryDocFiles" placeholder="如 WI-B1-CAL-4821-A.pdf（仅可选已登记文件）" clearable style="width: 100%" @select="onDocFileSelect" />
           </el-form-item>
           <el-form-item label="依据页码" prop="evidence_page">
-            <el-input v-model="formData.evidence_page" placeholder="如 P12" />
+            <el-input v-model="formData.evidence_page" placeholder="选依据文件后自动带出，可改" />
           </el-form-item>
         </div>
         <div class="grid grid-2 form-row">
           <el-form-item label="BOM 行号（补充定位）" prop="evidence_bom_row">
-            <el-input v-model="formData.evidence_bom_row" placeholder="选填" />
+            <el-select v-model="formData.evidence_bom_row" placeholder="按影响对象自动定位，可手填" clearable filterable allow-create style="width: 100%" :disabled="bomRowOptions.length === 0">
+              <el-option v-for="r in bomRowOptions" :key="r.value" :label="r.label" :value="r.value" />
+            </el-select>
           </el-form-item>
-          <el-form-item label="来源" prop="source">
-            <el-input v-model="formData.source" placeholder="agent / manual" />
+          <el-form-item label="来源">
+            <el-select v-model="formData.source" style="width: 100%">
+              <el-option label="人工录入" value="manual" />
+              <el-option label="智能体生成" value="agent" />
+            </el-select>
           </el-form-item>
         </div>
       </el-form>
@@ -246,6 +251,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { Aim, Check, Plus, Promotion, Search } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
+import { logAction } from '@/stores/userAudit'
 import { useCompact } from '@/composables/useCompact'
 import {
   statusLabel, statusTagType, objectTypeLabel, itemStatusLabel, OBJECT_TYPE_OPTIONS,
@@ -317,7 +323,63 @@ function onEcnChange(): void {
   itemPage.value = 1
   void fetchItems()
 }
-onMounted(() => { void loadEcnOptions() })
+// ---- 表单辅助候选：已登记依据文件（含页码）、BOM 只读快照行号 ----
+interface DocCandidate { value: string; page: string }
+const docFileCandidates = ref<DocCandidate[]>([])
+async function loadDocCandidates(): Promise<void> {
+  try {
+    const data = await api.docCandidates()
+    docFileCandidates.value = data.items.map((i) => ({ value: i.file_name, page: i.page }))
+  } catch {
+    // 候选加载失败不阻断手填
+  }
+}
+function queryDocFiles(q: string, cb: (items: DocCandidate[]) => void): void {
+  const kw = q.trim().toLowerCase()
+  cb(kw ? docFileCandidates.value.filter((i) => i.value.toLowerCase().includes(kw)) : docFileCandidates.value)
+}
+function onDocFileSelect(item: DocCandidate): void {
+  // 选文件后自动带出该文件的页码（仅作默认值，可改）
+  if (item?.page) formData.evidence_page = item.page
+}
+
+const bomRowOptions = ref<{ value: string; label: string }[]>([])
+const bomObjectPool = ref<{ value: string; rows: number[] }[]>([])
+async function locateBomRows(partNo: string): Promise<void> {
+  const kw = partNo.trim()
+  if (!kw) { bomRowOptions.value = []; return }
+  try {
+    const data = await api.bomRows(kw)
+    const grouped = new Map<string, number[]>()
+    for (const r of data.rows) {
+      for (const obj of [r.parent, r.child]) {
+        if (!obj.toLowerCase().includes(kw.toLowerCase())) continue
+        const arr = grouped.get(obj) ?? []
+        if (!arr.includes(r.row_no)) arr.push(r.row_no)
+        grouped.set(obj, arr)
+      }
+    }
+    bomObjectPool.value = Array.from(grouped, ([value, rows]) => ({ value, rows }))
+    const rows = Array.from(new Set(data.rows.map((r) => r.row_no))).sort((a, b) => a - b)
+    bomRowOptions.value = rows.map((n) => ({ value: `BOM_ROW_${n}`, label: `BOM_ROW_${n}（${data.source}）` }))
+  } catch {
+    bomRowOptions.value = []
+  }
+}
+function queryBomObjects(q: string, cb: (items: { value: string }[]) => void): void {
+  const kw = q.trim().toLowerCase()
+  cb(kw ? bomObjectPool.value.filter((o) => o.value.toLowerCase().includes(kw)) : bomObjectPool.value)
+}
+function onBomObjectSelect(item: { value: string; rows?: number[] }): void {
+  if (item?.rows?.length) {
+    formData.evidence_bom_row = item.rows.map((n) => `BOM_ROW_${n}`).join(',')
+  }
+}
+
+onMounted(() => {
+  void loadEcnOptions()
+  void loadDocCandidates()
+})
 
 // ---- 增删改 ----
 const dialogVisible = ref(false)
@@ -342,6 +404,8 @@ function resetForm(): void {
   formData.evidence_page = ''
   formData.evidence_bom_row = ''
   formData.source = 'manual'
+  bomObjectPool.value = []
+  bomRowOptions.value = []
 }
 function openCreate(): void {
   if (!currentEcn.value) return
@@ -357,6 +421,7 @@ function openEdit(row: ImpactItem): void {
   formData.evidence_page = row.evidence_page ?? ''
   formData.evidence_bom_row = row.evidence_bom_row ?? ''
   formData.source = row.source ?? 'manual'
+  void locateBomRows(row.object_ref)
   dialogVisible.value = true
 }
 async function save(): Promise<void> {
@@ -376,6 +441,8 @@ async function save(): Promise<void> {
         source: formData.source || 'manual',
       }
       await api.createItem(payload)
+      logAction('影响项核对', '新增影响项', currentEcn.value.ecn_no,
+        `${objectTypeLabel(formData.object_type)}：${formData.object_ref}`, authState.user?.username ?? 'unknown')
       ElMessage.success('已新增影响项')
     } else {
       const payload: ImpactItemUpdatePayload = {
@@ -387,6 +454,8 @@ async function save(): Promise<void> {
         source: formData.source || 'manual',
       }
       await api.updateItem(editingId.value, payload)
+      logAction('影响项核对', '编辑影响项', currentEcn.value.ecn_no,
+        `${objectTypeLabel(formData.object_type)}：${formData.object_ref}`, authState.user?.username ?? 'unknown')
       ElMessage.success('已更新影响项')
     }
     dialogVisible.value = false
@@ -405,6 +474,8 @@ async function onDelete(row: ImpactItem): Promise<void> {
   }
   try {
     await api.deleteItem(row.id)
+    logAction('影响项核对', '删除影响项', currentEcn.value?.ecn_no ?? '',
+      `${objectTypeLabel(row.object_type)}：${row.object_ref}`, authState.user?.username ?? 'unknown')
     ElMessage.success('已删除')
     await fetchItems()
   } catch {
@@ -429,6 +500,7 @@ async function onSubmitForSign(): Promise<void> {
   }
   try {
     await api.submitEcn(ecn.id)
+    logAction('影响项核对', '提交会签', ecn.ecn_no, `共 ${itemTotal.value} 条影响项，清单锁定`, authState.user?.username ?? 'unknown')
     ElMessage.success('已提交会签，清单锁定')
     await loadEcnOptions()
     await fetchItems()
@@ -520,6 +592,8 @@ async function backfill(): Promise<void> {
     await api.updateItem(row.id, { evidence_file: hit.file_name, evidence_page: String(hit.page) })
     row.evidence_file = hit.file_name
     row.evidence_page = String(hit.page)
+    logAction('影响项核对', '回填依据', currentEcn.value?.ecn_no ?? '',
+      `${row.object_ref} ← ${hit.file_name} / ${hit.page}`, authState.user?.username ?? 'unknown')
     ElMessage.success('已用该命中回填依据')
     await fetchItems()
   } catch {

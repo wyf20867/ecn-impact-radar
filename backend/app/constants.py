@@ -38,7 +38,9 @@ class EcnStatus(str, Enum):
 ECN_TRANSITIONS: dict[str, tuple[str, ...]] = {
     EcnStatus.DRAFT.value: (EcnStatus.PENDING.value,),
     EcnStatus.PENDING.value: (EcnStatus.SIGNED.value, EcnStatus.DRAFT.value),
-    EcnStatus.SIGNED.value: (EcnStatus.LOGGED.value,),
+    # signed → pending：签字人签错时本人撤回自己的确认（写 append-only rejected 留痕），回到会签中重签；
+    # 已登记台账（logged）及之后仍锁定，纠错必须在登记前完成。
+    EcnStatus.SIGNED.value: (EcnStatus.LOGGED.value, EcnStatus.PENDING.value, EcnStatus.DRAFT.value),
     EcnStatus.LOGGED.value: (EcnStatus.PUBLISHED.value,),
     EcnStatus.PUBLISHED.value: (),
 }
@@ -54,7 +56,8 @@ class ItemStatus(str, Enum):
 class SignoffStatus(str, Enum):
     PENDING = "pending"
     APPROVED = "approved"
-    REJECTED = "rejected"
+    REJECTED = "rejected"      # 真正驳回：退回工艺员重算清单
+    WITHDRAWN = "withdrawn"    # 本人撤回确认：不动清单、不影响其他人，可立即重签
 
 
 class ObjectType(str, Enum):

@@ -8,14 +8,14 @@
           账号字段限于用户名 / 姓名 / 角色（业务表固定为 6 张，不新增启用状态位）。
         </p>
       </div>
-      <div class="page-actions">
+      <div class="page-actions" v-if="activeTab === 'users'">
         <el-button :icon="Refresh" @click="refreshAll">刷新</el-button>
         <el-button type="primary" :icon="Plus" @click="openCreate">新增用户</el-button>
       </div>
     </div>
 
     <div class="card tabs-card">
-      <el-tabs v-model="activeTab" class="page-tabs">
+      <el-tabs v-model="activeTab" class="page-tabs" @tab-change="onTabChange">
         <!-- 页签一：账号与角色 -->
         <el-tab-pane label="用户管理" name="users">
           <div class="tab-body">
@@ -40,9 +40,7 @@
             </div>
 
             <el-table :data="list" v-loading="loading">
-              <el-table-column prop="id" label="工号" width="76" align="center">
-                <template #default="{ row }"><span class="mono userId">{{ row.id }}</span></template>
-              </el-table-column>
+              <el-table-column type="index" label="ID" width="76" align="center" fixed="left" :index="indexMethod" />
               <el-table-column prop="username" label="用户名" min-width="150">
                 <template #default="{ row }"><span class="mono username">{{ row.username }}</span></template>
               </el-table-column>
@@ -98,7 +96,7 @@
         <el-tab-pane label="操作日志" name="audit">
           <div class="tab-body">
             <div class="toolbar">
-              <span class="toolbar-note">仅在当前浏览器留痕，共 {{ auditList.length }} 条；新建 / 编辑 / 删除账号后自动记录。</span>
+              <span class="toolbar-note">含服务端历史留痕 + 本机新操作，共 {{ auditList.length }} 条；建单 / 核对 / 会签 / 台账 / 用户管理。</span>
               <div class="toolbar-actions">
                 <el-button size="small" :icon="Refresh" @click="loadAudit">刷新</el-button>
                 <el-button size="small" type="danger" plain :disabled="auditList.length === 0" @click="clearAudit">清空</el-button>
@@ -109,6 +107,9 @@
               <el-table-column prop="at" label="时间" width="176">
                 <template #default="{ row }"><span class="mono time">{{ row.at }}</span></template>
               </el-table-column>
+              <el-table-column prop="module" label="模块" width="110">
+                <template #default="{ row }"><span class="audit-action">{{ row.module || '用户管理' }}</span></template>
+              </el-table-column>
               <el-table-column prop="action" label="动作" width="110">
                 <template #default="{ row }"><span class="audit-action">{{ row.action }}</span></template>
               </el-table-column>
@@ -116,11 +117,13 @@
                 <template #default="{ row }"><span class="mono">{{ row.username }}</span></template>
               </el-table-column>
               <el-table-column prop="detail" label="变更内容" min-width="260" show-overflow-tooltip />
-              <el-table-column prop="operator" label="操作人" width="130" />
+              <el-table-column prop="operator" label="操作人" width="130">
+                <template #default="{ row }">{{ displayName(row.operator) }}</template>
+              </el-table-column>
               <template #empty>
                 <div class="empty-state">
                   <span class="es-icon"><el-icon><Document /></el-icon></span>
-                  <div class="es-text">暂无操作记录。新建 / 编辑 / 删除用户后自动记录在本机浏览器。</div>
+                  <div class="es-text">暂无操作记录。建单 / 核对 / 会签 / 台账 / 用户管理的关键操作会自动记录在本机浏览器。</div>
                 </div>
               </template>
             </el-table>
@@ -186,6 +189,11 @@ function roleTagType(r: string): 'primary' | 'success' | 'warning' | 'info' | 'd
 const activeTab = ref<'users' | 'audit'>('users')
 
 const list = ref<UserInfo[]>([])
+// ID 是表格行号（1..n），固定从小到大；按角色排序时移动的是行，不是行号。
+// 账号内部标识仍是 row.id，仅用于编辑 / 删除请求，界面不展示。
+function indexMethod(index: number): number {
+  return (page.value - 1) * pageSize.value + index + 1
+}
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
@@ -330,27 +338,44 @@ async function onDelete(row: UserInfo): Promise<void> {
 
 // ---------- 操作日志（本地留痕，不新增业务表） ----------
 const auditList = ref<UserAuditEntry[]>([])
-function loadAudit(): void {
-  auditList.value = userAudit.list()
+async function loadAudit(): Promise<void> {
+  // 服务端历史留痕（已有 ECN / 影响项 / 会签 / 台账操作）+ 本机新操作日志，合并按时间倒序
+  const local = userAudit.list()
+  try {
+    const res = await api.auditHistory()
+    const history = res.items.map((h, i) => ({
+      id: `svr-${i}`, at: h.at, module: h.module, action: h.action,
+      username: h.target, detail: h.detail, operator: h.operator,
+    }))
+    const seen = new Set(local.map((l) => `${l.at}|${l.module}|${l.action}|${l.username}`))
+    auditList.value = [...local, ...history.filter((h) => !seen.has(`${h.at}|${h.module}|${h.action}|${h.username}`))]
+      .sort((a, b) => b.at.localeCompare(a.at))
+  } catch {
+    auditList.value = local
+  }
+}
+// 切到日志页签时重新读取，保证在其它页面新写的操作能立即看到
+function onTabChange(name: string | number): void {
+  if (name === 'audit') void loadAudit()
 }
 function refreshAll(): void {
   void reload()
-  loadAudit()
+  void loadAudit()
   ElMessage.success('已刷新')
 }
 function clearAudit(): void {
   ElMessageBox.confirm('确认清空本浏览器的用户管理操作日志？', '清空日志', { type: 'warning' })
     .then(() => {
       userAudit.clear()
-      loadAudit()
-      ElMessage.success('日志已清空')
+      void loadAudit()
+      ElMessage.success('本地日志已清空（服务端历史留痕仍保留）')
     })
     .catch(() => undefined)
 }
 
 onMounted(() => {
   reload()
-  loadAudit()
+  void loadAudit()
 })
 </script>
 

@@ -11,7 +11,7 @@ h2{margin:0 0 6px;font-size:19px;} section p{margin:0 0 16px;color:#64748b;font-
 img{width:100%;height:auto;display:block;border:1px solid #eef2f8;border-radius:8px;}
 </style></head><body>
 <header><h1>ECN 影响雷达 · D4 五个智能体流程图</h1>
-<p>节点编号与 agent/a*.py 文件头注释一一对应；录制讲解视频时逐张讲节点作用。节点作用说明另见 08-D4-智能体流程图节点说明.md。</p></header>
+<p>节点编号与 agent/a*.py 文件头注释一一对应；录制讲解视频时逐张讲节点作用；节点编号与 agent/a*.py 文件头注释一一对应。</p></header>
 <main><section><h2>A1 · ECN 要点解析</h2><p>把一份变更通知变成结构化要点包，并创建 ECN 主记录（draft）</p><img src="A1-ecn-parser.svg" alt="A1-ecn-parser.svg"/></section>
 <section><h2>A2 · BOM 邻域查询</h2><p>从只读 PLM 导出与历史同类 ECN 中，召回「宁可多列不可漏列」的候选影响对象</p><img src="A2-bom-neighbor.svg" alt="A2-bom-neighbor.svg"/></section>
 <section><h2>A3 · 指导书 / 工序卡检索</h2><p>用 RAG 给每条候选补上「文件 + 页码」，让影响项可回链、可点开核对</p><img src="A3-doc-retriever.svg" alt="A3-doc-retriever.svg"/></section>

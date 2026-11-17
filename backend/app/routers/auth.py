@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends
+from sqlalchemy import case, func
+from sqlalchemy.exc import IntegrityError
 
 from app.constants import Code, Role
 from app.deps import CurrentUser, DbSession
@@ -24,6 +26,17 @@ router = APIRouter(prefix="/auth", tags=["认证"])
 
 
 @router.post("/register")
+def _next_user_id(db) -> int:
+    """账号 ID 连续递增：取当前最大 ID + 1。
+
+    ID 是账号的唯一且不可变标识（列表只读展示、接口不提供修改入口），新增只往后追加。
+    之所以显式分配而不依赖 AUTO_INCREMENT：历史测试账号反复增删会把自增序列顶到很高
+    的空洞值，界面就会出现 1、2、111 这类断层；显式取 max+1 保证「从小到大、连续」。
+    """
+    current = db.query(func.max(SysUser.id)).scalar()
+    return int(current or 0) + 1
+
+
 def register(body: RegisterIn, db: DbSession) -> dict:
     """注册：密码 bcrypt 哈希入库；用户名唯一；禁止注册管理员。"""
     role = body.role.upper()
@@ -43,12 +56,17 @@ def register(body: RegisterIn, db: DbSession) -> dict:
         raise BizError(Code.INVALID_PARAM, "口令不合法（超过 72 字节），请缩短后重试", 422) from None
 
     user = SysUser(
+        id=_next_user_id(db),
         username=body.username,
         password_hash=hashed,
         role=role,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise BizError(Code.UNIQUE_CONFLICT, "账号创建冲突，请重试", 409) from None
     db.refresh(user)
     return ok(UserOut.model_validate(user).model_dump(mode="json"))
 
@@ -60,7 +78,8 @@ def login(body: LoginIn, db: DbSession) -> dict:
     # 用户名或口令错误统一提示，避免枚举账号
     if user is None or not verify_password(body.password, user.password_hash):
         raise BizError(Code.NOT_LOGIN, "用户名或密码错误", 401)
-    token = create_access_token(str(user.id))
+    # sub 用用户名而非自增 ID：ID 可因角色顺序重排而变化，用户名稳定，避免旧 token 错位到别的角色
+    token = create_access_token(user.username)
     return ok(
         {
             "access_token": token,
@@ -109,8 +128,18 @@ def list_users(
         like = f"%{keyword}%"
         query = query.filter(SysUser.username.ilike(like))
     total = query.count()
+    # 展示顺序：先按角色（类型）分组，组内按 ID 从小到大。
+    # ID 是固定且不可变的标识，不参与分组重排——新增 ADMIN 会归到 ADMIN 组，但 ID 仍是新号。
+    role_order = case(
+        (SysUser.role == Role.ADMIN.value, 0),
+        (SysUser.role == Role.ENGINEER.value, 1),
+        (SysUser.role == Role.QUALITY.value, 2),
+        (SysUser.role == Role.PURCHASE.value, 3),
+        (SysUser.role == Role.WORKSHOP.value, 4),
+        else_=9,
+    )
     rows = (
-        query.order_by(SysUser.id)
+        query.order_by(role_order, SysUser.id)
         .offset((max(page, 1) - 1) * page_size)
         .limit(page_size)
         .all()
@@ -131,9 +160,13 @@ def create_user(body: AdminUserCreate, admin: AdminUser, db: DbSession) -> dict:
         hashed = hash_password(body.password)
     except ValueError:
         raise BizError(Code.INVALID_PARAM, "口令不合法（超过 72 字节），请缩短后重试", 422) from None
-    user = SysUser(username=body.username, password_hash=hashed, role=role)
+    user = SysUser(id=_next_user_id(db), username=body.username, password_hash=hashed, role=role)
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise BizError(Code.UNIQUE_CONFLICT, "账号创建冲突，请重试", 409) from None
     db.refresh(user)
     return ok(UserOut.model_validate(user).model_dump(mode="json"))
 

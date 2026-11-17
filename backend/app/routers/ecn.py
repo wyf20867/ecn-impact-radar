@@ -9,9 +9,10 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Query
+from sqlalchemy import case
 from sqlalchemy.exc import IntegrityError
 
-from app.constants import Code, EcnStatus, ItemStatus
+from app.constants import Code, EcnStatus, ItemStatus, SignoffStatus
 from app.deps import CurrentUser, DbSession, EngineerUser
 from app.errors import BizError, ok
 from app.models import ChangeLog, Ecn, ImpactItem, Signoff
@@ -44,8 +45,17 @@ def list_ecn(
     if status:
         q = q.filter(Ecn.status == status)
     total = q.count()
+    # 已完成会签（signed / logged / published）排前面，组内按主单最后变更时间倒序——
+    # 签完、登记台账、人工发布都会更新 ecn.updated_at，所以「刚签完 / 刚发布」自然在最上面。
+    done = Ecn.status.in_(
+        (EcnStatus.SIGNED.value, EcnStatus.LOGGED.value, EcnStatus.PUBLISHED.value)
+    )
     rows = (
-        q.order_by(Ecn.id.desc())
+        q.order_by(
+            case((done, 0), else_=1),
+            Ecn.updated_at.desc(),
+            Ecn.id.desc(),
+        )
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()
@@ -78,6 +88,28 @@ def create_ecn(body: EcnCreate, db: DbSession, current_user: EngineerUser) -> di
         raise BizError(Code.UNIQUE_CONFLICT, "ecn_no 已存在", 409) from None
     db.refresh(ecn)
     return ok(EcnOut.model_validate(ecn).model_dump(mode="json"))
+
+
+@router.get("/next-no")
+def next_ecn_no(db: DbSession, current_user: CurrentUser) -> dict:
+    """建议下一个 ECN 编号：ECN-<当前年>-<4 位序号>，取库内同年前缀最大序号 +1。"""
+    year = datetime.now().year
+    prefix = f"ECN-{year}-"
+    rows = db.query(Ecn.ecn_no).filter(Ecn.ecn_no.like(f"{prefix}%")).all()
+    max_seq = 0
+    for (no,) in rows:
+        tail = no[len(prefix):]
+        if tail.isdigit():
+            max_seq = max(max_seq, int(tail))
+    return ok({"ecn_no": f"{prefix}{max_seq + 1:04d}"})
+
+
+@router.get("/part-candidates")
+def part_candidates(db: DbSession, current_user: CurrentUser) -> dict:
+    """零件号 / 版本候选（去重排序），供新增表单模糊补全；只读，不暴露 BOM 写路径。"""
+    parts = [r[0] for r in db.query(Ecn.part_no).distinct().all() if r[0]]
+    versions = [r[0] for r in db.query(Ecn.part_version).distinct().all() if r[0]]
+    return ok({"part_no": sorted(parts), "part_version": sorted(versions)})
 
 
 @router.get("/{ecn_id}")
@@ -177,6 +209,64 @@ def submit_ecn(ecn_id: int, db: DbSession, current_user: EngineerUser) -> dict:
     db.commit()
     db.refresh(ecn)
     return ok(EcnOut.model_validate(ecn).model_dump(mode="json"))
+
+
+@router.post("/{ecn_id}/withdraw")
+def withdraw_ecn(ecn_id: int, db: DbSession, current_user: EngineerUser) -> dict:
+    """撤回提交：pending -> draft（仅工艺员，且本轮尚无任何会签表态）。
+
+    与「退回重算」是两件事，不能混：
+    - 退回：某个已确认的角色改变态度，必须写一条 signoff（append-only 会签证据）；
+    - 撤回：制单人在无人表态前收回提交，**不写 signoff**，只记一条台账事件。
+      把撤回塞进 signoff 会让「谁签了、谁没签」这张证据表变脏。
+
+    为什么要求「本轮无人签过」：signoff append-only，旧签字既不能删也不能替别人
+    补作废行（那等于代签）。若带着他人签字撤回再改清单，重新提交时旧的 approved
+    会被当作有效会签复用 —— 等于让质量部为改过的清单背书，违反「每条影响项须
+    本人确认」的口径。一旦有人签过，改清单只能走「退回重算」。
+    """
+    ecn = _get_ecn_or_404(db, ecn_id)
+    if ecn.status != EcnStatus.PENDING.value:
+        raise BizError(Code.ILLEGAL_STATUS, "仅「待签」（pending）状态可撤回提交", 409)
+
+    signed = (
+        db.query(Signoff)
+        .filter(
+            Signoff.ecn_id == ecn_id,
+            Signoff.status != SignoffStatus.PENDING.value,
+        )
+        .count()
+    )
+    if signed:
+        raise BizError(
+            Code.ILLEGAL_STATUS,
+            f"已有 {signed} 条会签表态，不能撤回提交；如需修改清单请走「退回重算」",
+            409,
+        )
+
+    # 状态机：pending -> draft（清单回到可编辑）
+    assert_transition(ecn.status, EcnStatus.DRAFT.value)
+    ecn.status = EcnStatus.DRAFT.value
+    # 提交时 draft -> confirmed 的项一并退回草稿态，与驳回回流保持一致
+    db.query(ImpactItem).filter(
+        ImpactItem.ecn_id == ecn_id,
+        ImpactItem.status == ItemStatus.CONFIRMED.value,
+    ).update({ImpactItem.status: ItemStatus.DRAFT.value})
+
+    db.add(
+        ChangeLog(
+            ecn_id=ecn_id,
+            action="撤回提交",
+            from_version=ecn.part_version,
+            to_version=ecn.part_version,
+            operator=current_user.username,
+        )
+    )
+    db.commit()
+    db.refresh(ecn)
+    data = EcnOut.model_validate(ecn).model_dump(mode="json")
+    data["hint"] = "已撤回提交，清单回到可编辑；修改后请重新提交会签"
+    return ok(data)
 
 
 @router.post("/{ecn_id}/publish")

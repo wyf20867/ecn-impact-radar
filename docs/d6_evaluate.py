@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """D6 评估：召回率（验收主指标）+ 编制时长 / 会签轮次（辅助指标）。
 
-三部分（口径见 docs/项目文档/11-D6-验收与评估记录.md）：
+三部分（口径见 requirements.md 与 README.md）：
   A. RAG 检索召回率   —— 13 组「工艺员会写的 query → 期望(文件, 页码)」，经 MCP 协议
                          真实调 doc_search，算 recall@5（文件级）与页码精确率。
   B. 端到端清单召回率 —— 真实跑 agent/orchestrator.py（--no-llm 确定性规则），拿落库
@@ -37,51 +37,51 @@ from agent.base import ChangeLog, Ecn, ImpactItem, make_db  # noqa: E402
 from agent.mcp_client import build_connection, list_of, unwrap  # noqa: E402
 
 # ---------------------------------------------------------------------------
-# Ground truth（专家口径）：ECN 场景 =「DEMO-PART-001 密封圈材质变更，WI A→B 换版」
+# Ground truth（专家口径）：ECN 场景 =「B1-CAL-4821 密封圈材质变更，WI A→B 换版」
 # ---------------------------------------------------------------------------
 
 # BOM 对象：专家面对该 ECN 应列出的 BOM 节点
 GT_BOM_NODES: list[dict[str, Any]] = [
-    {"ref": "DEMO-PART-001-01", "boundary": False, "note": "密封圈（变更子件）"},
-    {"ref": "DEMO-PART-001-01R", "boundary": True, "note": "替代料（边界③：快照未标注替代关系，易漏列）"},
-    {"ref": "DEMO-PART-001-02", "boundary": False, "note": "导向销（受影响子件）"},
-    {"ref": "DEMO-PART-001", "boundary": False, "note": "变更零件本体（A2 邻域刻意不含自身，预期漏列）"},
+    {"ref": "B1-CAL-4821-01", "boundary": False, "note": "密封圈（变更子件）"},
+    {"ref": "B1-CAL-4821-01R", "boundary": True, "note": "替代料（边界③：快照未标注替代关系，易漏列）"},
+    {"ref": "B1-CAL-4821-02", "boundary": False, "note": "导向销（受影响子件）"},
+    {"ref": "B1-CAL-4821", "boundary": False, "note": "变更零件本体（A2 邻域刻意不含自身，预期漏列）"},
 ]
 
 # 依据文档：专家应回链的 7 份文件
 GT_DOCS: list[dict[str, Any]] = [
-    {"file": "WI-DEMO-PART-001-B.pdf", "boundary": False, "note": "作业指导书 B 版（换版对象）"},
-    {"file": "WI-DEMO-PART-001-A.pdf", "boundary": False, "note": "作业指导书 A 版（旧版，多列可接受）"},
+    {"file": "WI-B1-CAL-4821-B.pdf", "boundary": False, "note": "作业指导书 B 版（换版对象）"},
+    {"file": "WI-B1-CAL-4821-A.pdf", "boundary": False, "note": "作业指导书 A 版（旧版，多列可接受）"},
     {"file": "SOP-GENERAL-ASSEMBLY.pdf", "boundary": True, "note": "边界②：文件名不含零件号，正文才引用，易漏列"},
-    {"file": "PC-DEMO-PART-001-A.pdf", "boundary": False, "note": "工序卡 OP20 密封圈压装"},
-    {"file": "GL-DEMO-PART-001-A.pdf", "boundary": False, "note": "专用检具清单（扭矩扳手 G-205 等）"},
+    {"file": "PC-B1-CAL-4821-A.pdf", "boundary": False, "note": "工序卡 OP20 密封圈压装"},
+    {"file": "GL-B1-CAL-4821-A.pdf", "boundary": False, "note": "专用检具清单（扭矩扳手 G-205 等）"},
     {"file": "GL-COMMON-GAUGE.pdf", "boundary": True, "note": "边界：通用检具多零件共用，易漏列"},
-    {"file": "CN-DEMO-PART-001-A2B.pdf", "boundary": False, "note": "工艺更改说明 A→B"},
+    {"file": "CN-B1-CAL-4821-A2B.pdf", "boundary": False, "note": "工艺更改说明 A→B"},
 ]
 
 ECN_TEXT = (
-    "本地复现用模拟数据｜DEMO-PART-001 版本 A 密封圈材质变更，作业指导书由 A 版换为 B 版，"
+    "本地复现用模拟数据｜B1-CAL-4821 版本 A 密封圈材质变更，作业指导书由 A 版换为 B 版，"
     "需同步核对工序卡 OP20 压装顺序与检具设定值"
 )
 
 # A 部分：query → 期望 (file_name, page)。query 用工艺员自然写法（部分贴近原文、部分口语化）。
 RAG_CASES: list[dict[str, str]] = [
-    {"q": "密封圈 压装 作业", "part": "DEMO-PART-001", "file": "WI-DEMO-PART-001-A.pdf", "page": "P12"},
-    {"q": "导向销 拧紧扭矩 35", "part": "DEMO-PART-001", "file": "WI-DEMO-PART-001-A.pdf", "page": "P12-13"},
-    {"q": "密封圈 压装顺序 扭矩上限", "part": "DEMO-PART-001", "file": "WI-DEMO-PART-001-B.pdf", "page": "P12"},
-    {"q": "安全件 焊接 质量部 会签", "part": "DEMO-PART-002", "file": "WI-DEMO-PART-002-B.pdf", "page": "P8"},
-    {"q": "制动钳体 装配 点检表", "part": "DEMO-PART-001", "file": "SOP-GENERAL-ASSEMBLY.pdf", "page": "P5"},
-    {"q": "OP20 密封圈 压装 工序卡", "part": "DEMO-PART-001", "file": "PC-DEMO-PART-001-A.pdf", "page": "P3"},
-    {"q": "总成 气密测试", "part": "DEMO-PART-001", "file": "PC-DEMO-PART-001-A.pdf", "page": "P4"},
-    {"q": "扭矩扳手 气密检具 校准", "part": "DEMO-PART-001", "file": "GL-DEMO-PART-001-A.pdf", "page": "P1"},
-    {"q": "检具 换版 扭矩扳手 设定值", "part": "DEMO-PART-001", "file": "GL-DEMO-PART-001-A.pdf", "page": "P2"},
-    {"q": "通规 尺寸抽检", "part": "DEMO-PART-001", "file": "GL-COMMON-GAUGE.pdf", "page": "P6"},
-    {"q": "密封圈 材质 换版 更改说明", "part": "DEMO-PART-001", "file": "CN-DEMO-PART-001-A2B.pdf", "page": "P1"},
-    {"q": "替代料 补列 人工映射", "part": "DEMO-PART-001", "file": "CN-DEMO-PART-001-A2B.pdf", "page": "P2"},
-    {"q": "卡钳装饰罩 卡扣 压合", "part": "DEMO-PART-003", "file": "WI-DEMO-PART-003-A.pdf", "page": "P7"},
+    {"q": "密封圈 压装 作业", "part": "B1-CAL-4821", "file": "WI-B1-CAL-4821-A.pdf", "page": "P12"},
+    {"q": "导向销 拧紧扭矩 35", "part": "B1-CAL-4821", "file": "WI-B1-CAL-4821-A.pdf", "page": "P12-13"},
+    {"q": "密封圈 压装顺序 扭矩上限", "part": "B1-CAL-4821", "file": "WI-B1-CAL-4821-B.pdf", "page": "P12"},
+    {"q": "安全件 焊接 质量部 会签", "part": "B1-DSK-2350", "file": "WI-B1-DSK-2350-B.pdf", "page": "P8"},
+    {"q": "制动钳体 装配 点检表", "part": "B1-CAL-4821", "file": "SOP-GENERAL-ASSEMBLY.pdf", "page": "P5"},
+    {"q": "OP20 密封圈 压装 工序卡", "part": "B1-CAL-4821", "file": "PC-B1-CAL-4821-A.pdf", "page": "P3"},
+    {"q": "总成 气密测试", "part": "B1-CAL-4821", "file": "PC-B1-CAL-4821-A.pdf", "page": "P4"},
+    {"q": "扭矩扳手 气密检具 校准", "part": "B1-CAL-4821", "file": "GL-B1-CAL-4821-A.pdf", "page": "P1"},
+    {"q": "检具 换版 扭矩扳手 设定值", "part": "B1-CAL-4821", "file": "GL-B1-CAL-4821-A.pdf", "page": "P2"},
+    {"q": "通规 尺寸抽检", "part": "B1-CAL-4821", "file": "GL-COMMON-GAUGE.pdf", "page": "P6"},
+    {"q": "密封圈 材质 换版 更改说明", "part": "B1-CAL-4821", "file": "CN-B1-CAL-4821-A2B.pdf", "page": "P1"},
+    {"q": "替代料 补列 人工映射", "part": "B1-CAL-4821", "file": "CN-B1-CAL-4821-A2B.pdf", "page": "P2"},
+    {"q": "卡钳装饰罩 卡扣 压合", "part": "B1-CAP-4821", "file": "WI-B1-CAP-4821-A.pdf", "page": "P7"},
 ]
 
-RESULT_PATH = ROOT / "docs" / "d6_eval_result.json"
+RESULT_PATH = ROOT / "docs" / "reports" / "d6_eval_result.json"
 
 
 # ---------------------------------------------------------------------------

@@ -18,7 +18,7 @@ from langchain_mcp_adapters.tools import load_mcp_tools
 ROOT = Path(__file__).resolve().parents[1]
 VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
 
-# 工具名严格按 docs/项目文档/00-要求对照与执行口径.md 第 48 行
+# 工具名严格按 api_spec.md 与 requirements.md
 EXPECTED_TOOLS = (
     "bom_neighborhood_query",
     "doc_search",
@@ -97,7 +97,7 @@ async def run_demo() -> int:
         # 业务库工具：候选影响对象（召回优先）
         bom = unwrap(
             await by_name["bom_neighborhood_query"].ainvoke(
-                {"part_no": "DEMO-PART-001", "version": "A", "depth": 2}
+                {"part_no": "B1-CAL-4821", "version": "A", "depth": 2}
             )
         )
         candidates = list_of(bom, "candidates")
@@ -114,7 +114,7 @@ async def run_demo() -> int:
             await by_name["doc_search"].ainvoke(
                 {
                     "query": "作业指导书 密封圈 装配扭矩",
-                    "part_no": "DEMO-PART-001",
+                    "part_no": "B1-CAL-4821",
                     "top_k": 5,
                 }
             )

@@ -100,8 +100,12 @@
         </el-form-item>
         <el-form-item label="标题" prop="title"><el-input v-model="formData.title" placeholder="一句话说明本次变更" /></el-form-item>
         <div class="grid grid-2 form-row">
-          <el-form-item label="零件号" prop="part_no"><el-input v-model="formData.part_no" placeholder="如 B1-CAL-4821" /></el-form-item>
-          <el-form-item label="零件版本" prop="part_version"><el-input v-model="formData.part_version" placeholder="如 A" /></el-form-item>
+          <el-form-item label="零件号" prop="part_no">
+            <el-autocomplete v-model="formData.part_no" :fetch-suggestions="queryParts" placeholder="如 B1-CAL-4821（可模糊查找）" clearable style="width: 100%" />
+          </el-form-item>
+          <el-form-item label="零件版本" prop="part_version">
+            <el-autocomplete v-model="formData.part_version" :fetch-suggestions="queryVersions" placeholder="如 A（可模糊查找）" clearable style="width: 100%" />
+          </el-form-item>
         </div>
         <el-form-item label="变更摘要" prop="summary">
           <el-input v-model="formData.summary" type="textarea" :rows="3" placeholder="写在图纸 / 规格上到底改了什么" />
@@ -126,6 +130,7 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { DocumentAdd, Plus, Search } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
+import { logAction } from '@/stores/userAudit'
 import { useCompact } from '@/composables/useCompact'
 import { STATUS_OPTIONS, statusLabel, statusTagType, formatTime, creatorName, roleLabel } from '@/labels'
 import type { Ecn, EcnCreatePayload, EcnUpdatePayload } from '@/types'
@@ -179,6 +184,27 @@ const formRules: FormRules = {
   part_no: [{ required: true, message: '请输入零件号', trigger: 'blur' }],
 }
 
+// 零件号 / 版本候选（打开新增时加载一次，本地模糊过滤）
+const partNoOptions = ref<{ value: string }[]>([])
+const versionOptions = ref<{ value: string }[]>([])
+async function loadCandidates(): Promise<void> {
+  try {
+    const data = await api.partCandidates()
+    partNoOptions.value = data.part_no.map((v) => ({ value: v }))
+    versionOptions.value = data.part_version.map((v) => ({ value: v }))
+  } catch {
+    // 候选加载失败不阻断建单，仍可手动输入
+  }
+}
+function queryParts(q: string, cb: (items: { value: string }[]) => void): void {
+  const kw = q.trim().toLowerCase()
+  cb(kw ? partNoOptions.value.filter((o) => o.value.toLowerCase().includes(kw)) : partNoOptions.value)
+}
+function queryVersions(q: string, cb: (items: { value: string }[]) => void): void {
+  const kw = q.trim().toLowerCase()
+  cb(kw ? versionOptions.value.filter((o) => o.value.toLowerCase().includes(kw)) : versionOptions.value)
+}
+
 function resetForm(): void {
   formData.ecn_no = ''
   formData.title = ''
@@ -187,10 +213,15 @@ function resetForm(): void {
   formData.summary = ''
   safetySwitch.value = false
 }
-function openCreate(): void {
+async function openCreate(): Promise<void> {
   editingId.value = null
   resetForm()
   dialogVisible.value = true
+  // 自动按现有编号顺序填充建议值；候选供零件号 / 版本模糊查询
+  await Promise.all([
+    api.nextEcnNo().then((d) => { formData.ecn_no = d.ecn_no }).catch(() => undefined),
+    loadCandidates(),
+  ])
 }
 function openEdit(row: Ecn): void {
   editingId.value = row.id
@@ -220,6 +251,9 @@ async function save(): Promise<void> {
         safety_flag: safetyFlag,
       }
       await api.createEcn(payload)
+      logAction('ECN 录入', '新增', formData.ecn_no,
+        `零件号 ${formData.part_no}/${formData.part_version}；${safetyFlag ? '安全件' : '普通件'}`,
+        authState.user?.username ?? 'unknown')
       ElMessage.success('已新增 ECN（草稿）')
     } else {
       // 编辑接口不允许改 status / ecn_no（后端 EcnUpdate），故不传 ecn_no
@@ -231,6 +265,9 @@ async function save(): Promise<void> {
         safety_flag: safetyFlag,
       }
       await api.updateEcn(editingId.value, payload)
+      logAction('ECN 录入', '编辑', formData.ecn_no,
+        `零件号 ${formData.part_no}/${formData.part_version}；${safetyFlag ? '安全件' : '普通件'}`,
+        authState.user?.username ?? 'unknown')
       ElMessage.success('已更新 ECN 要点')
     }
     dialogVisible.value = false
@@ -253,6 +290,7 @@ async function onDelete(row: Ecn): Promise<void> {
   }
   try {
     await api.deleteEcn(row.id)
+    logAction('ECN 录入', '删除', row.ecn_no, `零件号 ${row.part_no}`, authState.user?.username ?? 'unknown')
     ElMessage.success('已删除')
     await fetchList()
   } catch {

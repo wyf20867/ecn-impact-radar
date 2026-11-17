@@ -2,7 +2,7 @@
 """ECN 影响雷达｜D3 独立 MCP server（mcp SDK，stdio transport）。
 
 5 个工具的真实逻辑全部写成普通 Python 函数（便于 selftest 直接调用并注入事务连接），
-@mcp.tool(name=...) 只做薄封装；工具名严格按 docs/项目文档/00-要求对照与执行口径.md 第 48 行。
+@mcp.tool(name=...) 只做薄封装；工具名严格按 api_spec.md 与 requirements.md。
 
 红线在代码级保证：
 - PLM BOM 导出快照只读，工具里没有任何写该快照的路径；

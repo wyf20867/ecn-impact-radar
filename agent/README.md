@@ -38,7 +38,7 @@ A1（ECN 要点解析）在录入页做写入前置校验，不单独注册 MCP 
 - 本文件不做 A1–A5 编排、不做人工确认点、不出流程图——那是 D4。
 - D3 只验证「LangChain 能建 MCP client 并调用 tools」；工具调用由代码直接发起，
   不需要大模型，符合工厂内网约束。
-- 实测数字见 `docs/项目文档/06-D3-验收记录.md`；server 侧说明见 `mcp_server/README.md`。
+- 实测数字见 README.md；server 侧说明见 `mcp_server/README.md`。
 
 ---
 
@@ -62,12 +62,12 @@ agent/
   orchestrator.py     # 编排器 + CLI：开一次 MCP session，串 A1→A5
   selftest_d4.py      # 端到端实测（真实 MySQL + 真实 MCP + 真实本地 Qwen）
   mcp_client.py       # D3 客户端（保留，build_connection/unwrap/list_of 被复用）
-docs/agent_runs/d4_demo_run.jsonl   # 运行记录交付样例（一次完整闭环，5 行）
+docs/reports/d4_demo_run.jsonl   # 运行记录交付样例（一次完整闭环，5 行）
 ```
 
 ## D4.2　五个智能体职责与 MCP 工具映射
 
-工具名严格按 `api_spec.md` / `docs/项目文档/00-要求对照与执行口径.md`，全部经 `MultiServerMCPClient`
+工具名严格按 `api_spec.md` / `requirements.md`，全部经 `MultiServerMCPClient`
 + `client.session("ecn_radar")` + `load_mcp_tools(session)` 调用，会话在编排器里开一次、
 `by_name` 传给各智能体，不各自拉起 server，也不直接 import `mcp_server.server` 的普通函数。
 
@@ -153,7 +153,7 @@ await run_pipeline(text, confirmed_by="engineer1")
 
 按 `api_spec.md` 第 4 节，每个智能体每次调用记录 **6 段**：
 `任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理`，
-追加写 JSONL 到 `docs/agent_runs/d4_demo_run.jsonl`（中文键便于人工核对，
+追加写 JSONL 到 `docs/reports/d4_demo_run.jsonl`（中文键便于人工核对，
 另带 `tool_names` 供统计工具覆盖面、`llm_mode` 标注模型状态）。
 
 `RunLogger(enabled=...)` 提供**关闭文件写入的开关**：编排器读环境变量
@@ -241,7 +241,7 @@ RAG+业务库工具真实调用；结尾打印 `PASS x / FAIL y`，失败退出�
   把上限放到 **150 秒仍然超时**——不是冷启动，是 2B 模型被复杂指令拖进长生成。
 - **耗时波动、抽取质量有限**：改短 prompt 后 `qwen3.5:2b` 39.3 秒返回，却把
   `ECN-2026-014` 误当成 `part_no`；`qwen3:1.7b` 60.8 秒返回且抽对
-  `DEMO-PART-001`。本机耗时波动 **8~60 秒**，小模型抽取质量不稳定。
+  `B1-CAL-4821`。本机耗时波动 **8~60 秒**，小模型抽取质量不稳定。
 - **thinking 型模型的默认长思考**：本机 `qwen3.5:2b` 是 thinking 型，LangChain 的
   `ChatOllama` 默认让它走 chat 思考模式；第 5 轮实测即便用上面的短 prompt，一次抽取
   90 秒仍未返回（`TimeoutError`），并非冷启动。关闭 `reasoning`（对应 Ollama

@@ -12,6 +12,7 @@ const prefixes = [
   '/signoffs',
   '/change-logs',
   '/docs',
+  '/audit',
   '/health',
 ]
 // bypass：浏览器「页面导航」请求（Accept 含 text/html，如直接输入 /ecn 或刷新）

@@ -32,15 +32,14 @@ def get_current_user(
     if payload is None:
         raise BizError(Code.NOT_LOGIN, "登录已失效，请重新登录", 401)
     sub = payload.get("sub")
-    if sub is None:
+    if not isinstance(sub, str) or not sub:
         raise BizError(Code.NOT_LOGIN, "登录信息无效", 401)
-    try:
-        user_id = int(sub)
-    except (TypeError, ValueError):
-        raise BizError(Code.NOT_LOGIN, "登录信息无效", 401) from None
-    user = db.get(SysUser, user_id)
+    # 旧 token 的 sub 是纯数字 ID，ID 重排后会错位到别的角色，一律判失效要求重新登录
+    if sub.isdigit():
+        raise BizError(Code.NOT_LOGIN, "登录信息已变更，请重新登录", 401)
+    user = db.query(SysUser).filter(SysUser.username == sub).first()
     if user is None:
-        raise BizError(Code.NOT_LOGIN, "用户不存在", 401)
+        raise BizError(Code.NOT_LOGIN, "用户不存在，请重新登录", 401)
     return user
 
 

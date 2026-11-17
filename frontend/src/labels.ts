@@ -95,13 +95,14 @@ export function itemStatusLabel(status: string): string {
   return ITEM_STATUS_LABELS[status] ?? status
 }
 const SIGNOFF_STATUS_LABELS: Record<string, string> = {
-  pending: '待签', approved: '已确认', rejected: '已驳回',
+  pending: '待签', approved: '已确认',
+  withdrawn: '已撤回', rejected: '已驳回',
 }
 export function signoffStatusLabel(status: string): string {
   return SIGNOFF_STATUS_LABELS[status] ?? status
 }
 const SIGNOFF_STATUS_TYPES: Record<string, TagType> = {
-  pending: 'info', approved: 'success', rejected: 'danger',
+  pending: 'info', approved: 'success', withdrawn: 'info', rejected: 'danger',
 }
 export function signoffStatusTagType(status: string): TagType {
   return SIGNOFF_STATUS_TYPES[status] ?? 'info'

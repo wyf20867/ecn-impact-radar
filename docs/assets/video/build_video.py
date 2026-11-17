@@ -5,8 +5,8 @@
 配音：Windows SAPI 中文音色 Huihui（pyttsx3），不联网、不下载模型。
 合成：imageio-ffmpeg 自带 ffmpeg 二进制，图片 + 音频 → MP4。
 
-运行：uv run python docs/video/build_video.py
-输出：docs/video/ecn_radar_explainer.mp4
+运行：uv run python docs/assets/video/build_video.py
+输出：docs/assets/video/ecn_radar_explainer.mp4
 依赖：pillow / pyttsx3 / comtypes / imageio-ffmpeg（均为本地包，不写入 pyproject）。
 """
 from __future__ import annotations

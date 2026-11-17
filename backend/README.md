@@ -175,9 +175,9 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 
 | 编号 | 类型 | 初始状态 | 演示点 |
 | - | - | - | - |
-| `ECN-DEMO-001` | 普通件 | `draft` | 从录入、提交、会签到台账、发布的完整闭环 |
-| `ECN-DEMO-002` | 安全件 `safety_flag=1` | `pending` | 仅 1 条待签占位，演示四方齐签前不进入 `signed`；1008 兜底防线由 `tests_rules.py` 规则级验证 |
-| `ECN-DEMO-003` | 会签驳回 | `pending` | 质量驳回后主单回 `draft`、清单回到可编辑 |
+| `ECN-2026-0101` | 普通件 | `draft` | 从录入、提交、会签到台账、发布的完整闭环 |
+| `ECN-2026-0102` | 安全件 `safety_flag=1` | `pending` | 仅 1 条待签占位，演示四方齐签前不进入 `signed`；1008 兜底防线由 `tests_rules.py` 规则级验证 |
+| `ECN-2026-0103` | 会签驳回 | `pending` | 质量驳回后主单回 `draft`、清单回到可编辑 |
 
 每份 ECN 都带「带依据出处」的影响项（文件名 + 页码），并含 BOM 节点与作业指导书两类必列项。
 seed 预置的 `signoff` 均为 `status=pending` 占位行，按 S1 口径视为「尚未签」，不计入有效会签。
@@ -337,15 +337,15 @@ ECN_BASE_URL=http://127.0.0.1:8011 uv run python backend/tests_smoke.py
 
 ### 接口返回
 
-`GET /docs/search?q=作业指导书&part_no=DEMO-PART-001&top_k=3`（需 Bearer token）：
+`GET /docs/search?q=作业指导书&part_no=B1-CAL-4821&top_k=3`（需 Bearer token）：
 
 ```json
 {"code": 0, "msg": "ok", "data": {
-  "query": "作业指导书", "part_no": "DEMO-PART-001", "top_k": 3,
-  "items": [{"file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
+  "query": "作业指导书", "part_no": "B1-CAL-4821", "top_k": 3,
+  "items": [{"file_name": "WI-B1-CAL-4821-A.pdf", "page": "P12",
              "excerpt": "本地复现用模拟数据｜...", "score": 0.83,
-             "part_no": "DEMO-PART-001", "doc_version": "A", "chunk_id": "chk_...",
-             "preview_url": "/docs/preview?file_name=WI-DEMO-PART-001-A.pdf&page=P12"}],
+             "part_no": "B1-CAL-4821", "doc_version": "A", "chunk_id": "chk_...",
+             "preview_url": "/docs/preview?file_name=WI-B1-CAL-4821-A.pdf&page=P12"}],
   "returned": 3, "enabled": true, "source": "mcp:doc_search"}}
 ```
 
@@ -357,8 +357,8 @@ ECN_BASE_URL=http://127.0.0.1:8011 uv run python backend/tests_smoke.py
 
 ```json
 {"code": 0, "msg": "ok", "data": {
-  "file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
-  "doc_type": "WORK_INSTRUCTION", "part_no": "DEMO-PART-001",
+  "file_name": "WI-B1-CAL-4821-A.pdf", "page": "P12",
+  "doc_type": "WORK_INSTRUCTION", "part_no": "B1-CAL-4821",
   "doc_version": "A", "text": "本地复现用模拟数据｜...",
   "chunk_id": "chk_...", "simulated": true,
   "note": "本地复现用内联固定模拟文本，非真实 PDF；原文不落盘",
@@ -367,7 +367,7 @@ ECN_BASE_URL=http://127.0.0.1:8011 uv run python backend/tests_smoke.py
 
 `file_name` / `page` 按 `mcp_server/corpus/docs_data.py` 的 `DOCUMENTS` 精确匹配，
 找不到页码或 `(file_name, page_no)` 未在 `doc_index` 登记一律 404（不模糊匹配、不伪造）。
-`docs_data.py` 的 `WI-DEMO-PART-001-A.pdf` 与 `seed.py` 影响项里的 `WI_DEMO_001.pdf`
+`docs_data.py` 的 `WI-B1-CAL-4821-A.pdf` 与 `seed.py` 影响项里的 `WI-B1-CAL-4821-A.pdf`
 并不相同，用后者查预览会明确返回 404，属预期行为。
 
 > 检索会拉起 MCP 子进程，单次请求耗时高于普通 CRUD；`tests_smoke.py` 对这几个请求

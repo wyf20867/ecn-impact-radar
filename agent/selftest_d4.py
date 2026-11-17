@@ -67,7 +67,7 @@ def mk_text(tag: str) -> str:
     """造带唯一 ecn_no、标注模拟数据的 ECN 原文。"""
     return (
         f"本地复现用模拟数据｜ECN-D4-{TS}-{tag}-{next(_SEQ)}："
-        "DEMO-PART-001 版本 A 密封圈装配扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书"
+        "B1-CAL-4821 版本 A 密封圈装配扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书"
     )
 
 
@@ -76,7 +76,7 @@ def new_ecn(db: Any, status: str, safety_flag: int, tag: str) -> Ecn:
     ecn = Ecn(
         ecn_no=f"ECN-D4-{TS}-{tag}-{next(_SEQ)}",
         title="本地复现用模拟数据｜selftest 边界 ECN",
-        part_no="DEMO-PART-001",
+        part_no="B1-CAL-4821",
         part_version="A",
         summary="本地复现用模拟数据（与甲方真实数据无关）",
         safety_flag=safety_flag,
@@ -314,7 +314,7 @@ async def main(no_llm: bool, llm_timeout: float | None) -> int:
                         {
                             "object_type": "BOM_NODE",
                             "object_ref": f"SELFTEST-BOM-ONLY-{next(_SEQ)}",
-                            "evidence_file": "WI_DEMO_001.pdf",
+                            "evidence_file": "WI-B1-CAL-4821-A.pdf",
                             "evidence_page": "12",
                             "evidence_bom_row": "",
                             "source": "agent",

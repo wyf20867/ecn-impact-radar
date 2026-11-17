@@ -57,9 +57,13 @@ def assert_submit_rules(items: Sequence[ImpactItem]) -> None:
     present = {i.object_type for i in items}
     lack = [t for t in REQUIRED_OBJECT_TYPES if t not in present]
     if lack:
+        lack_cn = "、".join(
+            {"BOM_NODE": "BOM 节点", "WORK_INSTRUCTION": "作业指导书"}.get(t, t) for t in lack
+        )
         raise BizError(
             Code.INVALID_PARAM,
-            f"缺少必须列出的影响对象类型：{lack}（需含 BOM 节点 + 作业指导书）",
+            f"整份影响清单缺少必列类型：{lack_cn}（清单需至少各含 1 条 BOM 节点 + 作业指导书；"
+            f"工序卡、检具清单可选，多列不罚）。当前缺：{lack_cn}",
             422,
         )
 

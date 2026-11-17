@@ -12,6 +12,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import func
+
 from app.constants import EcnStatus, ItemStatus, Role, SignoffStatus
 from app.database import SessionLocal
 from app.models import Ecn, ImpactItem, Signoff, SysUser
@@ -33,18 +35,18 @@ USERS: list[tuple[str, str, str]] = [
 # 影响项均带依据出处（文件名 + 页码），满足 D1 第 1 / 6 问 A 与 F-05 口径。
 ECN_SPECS: list[dict[str, Any]] = [
     {
-        "ecn_no": "ECN-DEMO-001",
+        "ecn_no": "ECN-2026-0101",
         "title": "本地复现用-普通件注塑工艺参数微调",
-        "part_no": "DEMO-PART-001",
+        "part_no": "B1-CAL-4821",
         "part_version": "A",
         "summary": "本地复现用模拟数据：普通件，演示从录入到发布的完整闭环。",
         "safety_flag": 0,
         "status": EcnStatus.DRAFT.value,
         "item_status": ItemStatus.DRAFT.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-001/A", "WI-DEMO-PART-001-A.pdf", "P12", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-001", "WI-DEMO-PART-001-A.pdf", "P12-13", ""),
-            ("PROCESS_CARD", "PC-DEMO-001", "PC-DEMO-PART-001-A.pdf", "P3", ""),
+            ("BOM_NODE", "B1-CAL-4821/A", "WI-B1-CAL-4821-A.pdf", "P12", ""),
+            ("WORK_INSTRUCTION", "WI-B1-CAL-4821-A", "WI-B1-CAL-4821-A.pdf", "P12-13", ""),
+            ("PROCESS_CARD", "PC-B1-CAL-4821-A", "PC-B1-CAL-4821-A.pdf", "P3", ""),
         ],
         "signoffs": [
             (Role.ENGINEER.value, SignoffStatus.PENDING.value),
@@ -54,17 +56,17 @@ ECN_SPECS: list[dict[str, Any]] = [
         ],
     },
     {
-        "ecn_no": "ECN-DEMO-002",
+        "ecn_no": "ECN-2026-0102",
         "title": "本地复现用-安全件材料变更",
-        "part_no": "DEMO-PART-002",
+        "part_no": "B1-DSK-2350",
         "part_version": "B",
         "summary": "本地复现用模拟数据：安全件，仅预置 1 条待签占位，演示四方齐签前不得进入 signed；缺质量签的兜底拦截由 tests_rules.py 规则级验证。",
         "safety_flag": 1,
         "status": EcnStatus.PENDING.value,
         "item_status": ItemStatus.CONFIRMED.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-002/B", "WI-DEMO-PART-002-B.pdf", "P8", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-002", "WI-DEMO-PART-002-B.pdf", "P8", ""),
+            ("BOM_NODE", "B1-DSK-2350/B", "WI-B1-DSK-2350-B.pdf", "P8", ""),
+            ("WORK_INSTRUCTION", "WI-B1-DSK-2350-B", "WI-B1-DSK-2350-B.pdf", "P8", ""),
         ],
         # 只放一条待签占位：演示单人 approve 后主单仍为 pending（S1 回归）；
         # 1008 兜底防线由 backend/tests_rules.py 做规则级验证
@@ -73,17 +75,17 @@ ECN_SPECS: list[dict[str, Any]] = [
         ],
     },
     {
-        "ecn_no": "ECN-DEMO-003",
+        "ecn_no": "ECN-2026-0103",
         "title": "本地复现用-会签驳回示例",
-        "part_no": "DEMO-PART-003",
+        "part_no": "B1-CAP-4821",
         "part_version": "A",
         "summary": "本地复现用模拟数据：已提交待签，质量驳回后主单回草稿、清单回到可编辑。",
         "safety_flag": 0,
         "status": EcnStatus.PENDING.value,
         "item_status": ItemStatus.CONFIRMED.value,
         "items": [
-            ("BOM_NODE", "DEMO-PART-003/A", "WI-DEMO-PART-003-A.pdf", "P7", ""),
-            ("WORK_INSTRUCTION", "WI-DEMO-003", "WI-DEMO-PART-003-A.pdf", "P7", ""),
+            ("BOM_NODE", "B1-CAP-4821/A", "WI-B1-CAP-4821-A.pdf", "P7", ""),
+            ("WORK_INSTRUCTION", "WI-B1-CAP-4821-A", "WI-B1-CAP-4821-A.pdf", "P7", ""),
         ],
         "signoffs": [
             (Role.QUALITY.value, SignoffStatus.PENDING.value),
@@ -98,16 +100,22 @@ def main() -> None:
     counts = {"user": 0, "ecn": 0, "item": 0, "signoff": 0}
     try:
         # 1) 账号
+        # ID 连续递增：显式取 max+1 分配，不依赖 AUTO_INCREMENT。
+        # 历史测试账号反复增删会把自增序列顶到很高的空洞值，界面会出现 1、2、111 这类断层；
+        # ID 是账号唯一且不可变的标识（只读展示、接口不提供修改），新增只往后追加。
+        next_user_id = int(db.query(func.max(SysUser.id)).scalar() or 0) + 1
         for username, role, _label in USERS:
             if db.query(SysUser).filter(SysUser.username == username).first() is not None:
                 continue
             db.add(
                 SysUser(
+                    id=next_user_id,
                     username=username,
                     password_hash=hash_password(DEMO_PASSWORD),
                     role=role,
                 )
             )
+            next_user_id += 1
             counts["user"] += 1
         db.flush()
 
@@ -187,8 +195,8 @@ def main() -> None:
     print(f"统一演示口令：{DEMO_PASSWORD}")
     print("账号：engineer1(工艺员) / quality1(质量) / purchase1(采购) / "
           "workshop1(车间) / admin1(管理员)")
-    print("ECN：ECN-DEMO-001 普通件(draft) / ECN-DEMO-002 安全件(pending,四方齐签演示) / "
-          "ECN-DEMO-003 会签驳回(pending)")
+    print("ECN：ECN-2026-0101 普通件(draft) / ECN-2026-0102 安全件(pending,四方齐签演示) / "
+          "ECN-2026-0103 会签驳回(pending)")
     print("本次新增：用户 {user} / ECN {ecn} / 影响项 {item} / 会签 {signoff}".format(**counts))
     print("重复运行不会重复插入（按唯一键先查后插）。")
     print("=" * 64)

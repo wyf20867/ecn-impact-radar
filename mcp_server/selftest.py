@@ -82,8 +82,8 @@ def main() -> int:
             text(
                 "INSERT INTO ecn "
                 "(ecn_no, title, part_no, part_version, summary, safety_flag, status, created_by) VALUES "
-                "('ECN-SELFTEST-ORD', '本地复现用模拟数据-普通件自检', 'DEMO-PART-001', 'A', '自检用', 0, 'draft', 'SELFTEST-E'), "
-                "('ECN-SELFTEST-SAFE', '本地复现用模拟数据-安全件自检', 'DEMO-PART-002', 'B', '自检用', 1, 'draft', 'SELFTEST-E')"
+                "('ECN-SELFTEST-ORD', '本地复现用模拟数据-普通件自检', 'B1-CAL-4821', 'A', '自检用', 0, 'draft', 'SELFTEST-E'), "
+                "('ECN-SELFTEST-SAFE', '本地复现用模拟数据-安全件自检', 'B1-DSK-2350', 'B', '自检用', 1, 'draft', 'SELFTEST-E')"
             )
         )
         ord_id = int(
@@ -98,7 +98,7 @@ def main() -> int:
         )
 
         # ---- 工具 1：bom_neighborhood_query ----
-        r1 = server.bom_neighborhood_query("DEMO-PART-001", "A", 2, conn=conn)
+        r1 = server.bom_neighborhood_query("B1-CAL-4821", "A", 2, conn=conn)
         print(f"[调用 1/5] bom_neighborhood_query -> {brief(r1)}")
         cands = r1["data"]["candidates"]
         types = {c["object_type"] for c in cands}
@@ -114,7 +114,7 @@ def main() -> int:
         )
 
         # ---- 工具 2：doc_search（用独立连接读，避免与未提交事务的可见性耦合）----
-        r2 = server.doc_search("作业指导书 密封圈 装配扭矩", "DEMO-PART-001", 5)
+        r2 = server.doc_search("作业指导书 密封圈 装配扭矩", "B1-CAL-4821", 5)
         print(f"[调用 2/5] doc_search -> {brief(r2)}")
         hits = r2["data"]["hits"]
         check(
@@ -133,8 +133,8 @@ def main() -> int:
         bad_items = [
             {
                 "object_type": "BOM_NODE",
-                "object_ref": "DEMO-PART-001-01",
-                "evidence_file": "WI-DEMO-PART-001-A.pdf",
+                "object_ref": "B1-CAL-4821-01",
+                "evidence_file": "WI-B1-CAL-4821-A.pdf",
                 "evidence_page": "P12",
             },
             {
@@ -168,14 +168,14 @@ def main() -> int:
         good_items = [
             {
                 "object_type": "BOM_NODE",
-                "object_ref": "DEMO-PART-001-01",
-                "evidence_file": "WI-DEMO-PART-001-A.pdf",
+                "object_ref": "B1-CAL-4821-01",
+                "evidence_file": "WI-B1-CAL-4821-A.pdf",
                 "evidence_page": "P12",
             },
             {
                 "object_type": "WORK_INSTRUCTION",
-                "object_ref": "WI-DEMO-PART-001-A.pdf",
-                "evidence_file": "WI-DEMO-PART-001-A.pdf",
+                "object_ref": "WI-B1-CAL-4821-A.pdf",
+                "evidence_file": "WI-B1-CAL-4821-A.pdf",
                 "evidence_page": "P12-13",
             },
         ]

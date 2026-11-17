@@ -84,7 +84,7 @@ def make_db() -> Session:
 
 
 # 运行记录默认落点；可用环境变量或 RunLogger 参数改到别处
-DEFAULT_RUNLOG_PATH: Path = ROOT / "docs" / "agent_runs" / "d4_demo_run.jsonl"
+DEFAULT_RUNLOG_PATH: Path = ROOT / "docs" / "reports" / "d4_demo_run.jsonl"
 
 
 @dataclass

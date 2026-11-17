@@ -10,7 +10,7 @@
     uv run python docs/d5_e2e.py
     ECN_BASE_URL=http://127.0.0.1:8000 uv run python docs/d5_e2e.py
 
-脚本按 docs/项目文档/10-D5-90秒演示路径.md 的页面顺序发真实 HTTP 请求，覆盖：
+脚本按 90 秒演示路径的页面顺序发真实 HTTP 请求，覆盖：
     登录 → 录入 ECN → RAG 依据回链 → 影响项增删改 → 提交前必列校验 → 人工确认提交
     → 四方会签（管理员代签被拒）→ 台账换版 → 默认不发布 → 人工发布 → 安全件变体。
 
@@ -108,7 +108,7 @@ def new_ecn(client: httpx.Client, h: dict[str, str], tag: str, safety: int = 0) 
         json={
             "ecn_no": f"ECN-D5-{tag}-{uuid.uuid4().hex[:8]}",
             "title": f"本地复现用模拟数据-D5 演示-{tag}",
-            "part_no": "DEMO-PART-001",
+            "part_no": "B1-CAL-4821",
             "part_version": "A",
             "summary": "本地复现用模拟数据：D5 90 秒演示路径主样本。",
             "safety_flag": safety,
@@ -164,7 +164,7 @@ def main() -> int:
         r = client.get(
             "/docs/search",
             headers=h,
-            params={"q": "作业指导书 密封圈 装配扭矩", "part_no": "DEMO-PART-001", "top_k": 3},
+            params={"q": "作业指导书 密封圈 装配扭矩", "part_no": "B1-CAL-4821", "top_k": 3},
         )
         d = data(r)
         hits = items(r)
@@ -196,23 +196,23 @@ def main() -> int:
         )
         r = client.get(
             "/docs/preview", headers=h,
-            params={"file_name": "WI_DEMO_001.pdf", "page": "12"},
+            params={"file_name": "WI-B1-CAL-4821-A.pdf", "page": "12"},
         )
         check("D2 占位文件名无法回链 -> 404（不伪造依据）", r.status_code == 404, r)
 
         # ---------- 页面 3：增删改 + 人工确认点 ----------
         step("3 影响项核对", "列 BOM 节点 / 作业指导书 / 检具清单，并人工增删改")
-        bom_id = add_item(client, h, ecn_id, "BOM_NODE", "DEMO-PART-001/A",
+        bom_id = add_item(client, h, ecn_id, "BOM_NODE", "B1-CAL-4821/A",
                           str(hit.get("file_name", "")), str(hit.get("page", "")))
-        wi_id = add_item(client, h, ecn_id, "WORK_INSTRUCTION", "WI-DEMO-001",
+        wi_id = add_item(client, h, ecn_id, "WORK_INSTRUCTION", "WI-B1-CAL-4821-A",
                          str(hit.get("file_name", "")), str(hit.get("page", "")))
-        gauge_id = add_item(client, h, ecn_id, "GAUGE_LIST", "GL-DEMO-001",
-                            "GL-DEMO-PART-001-A.pdf", "P1")
+        gauge_id = add_item(client, h, ecn_id, "GAUGE_LIST", "GL-B1-CAL-4821-A",
+                            "GL-B1-CAL-4821-A.pdf", "P1")
         check("三条影响项（含两类必列）写入成功", all(x > 0 for x in (bom_id, wi_id, gauge_id)))
         # 改：把检具清单依据换到另一真实登记页（人工核对后回填）
         r = client.put(
             f"/impact-items/{gauge_id}", headers=h,
-            json={"evidence_file": "GL-DEMO-PART-001-A.pdf", "evidence_page": "P2"},
+            json={"evidence_file": "GL-B1-CAL-4821-A.pdf", "evidence_page": "P2"},
         )
         check("人工修改依据出处成功", code(r) == 0, r)
         # 删：误列可接受，人工可删掉一条；再由必列校验演示「漏列不可接受」
@@ -224,7 +224,7 @@ def main() -> int:
         r = client.get(f"/ecn/{ecn_id}", headers=h)
         check("被拒后主单仍停 draft（未越级推进）", data(r).get("status") == "draft", r)
         # 补回必列项，模拟 A3 检索后 A4 合并
-        wi_id = add_item(client, h, ecn_id, "WORK_INSTRUCTION", "WI-DEMO-001",
+        wi_id = add_item(client, h, ecn_id, "WORK_INSTRUCTION", "WI-B1-CAL-4821-A",
                          str(hit.get("file_name", "")), str(hit.get("page", "")))
         r = client.delete(f"/impact-items/{gauge_id}", headers=h)
         check("误列项由人工删掉（漏列不可接受、误列可接受）", code(r) == 0, r)

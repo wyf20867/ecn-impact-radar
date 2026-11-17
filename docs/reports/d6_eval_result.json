@@ -1,0 +1,207 @@
+{
+  "generated_at": "2026-11-16 18:46:12",
+  "rag": {
+    "cases": [
+      {
+        "query": "密封圈 压装 作业",
+        "expected": "WI-B1-CAL-4821-A.pdf #P12",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-B.pdf",
+          "PC-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "导向销 拧紧扭矩 35",
+        "expected": "WI-B1-CAL-4821-A.pdf #P12-13",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12-13",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-B1-CAL-4821-A.pdf",
+          "PC-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "SOP-GENERAL-ASSEMBLY.pdf"
+        ]
+      },
+      {
+        "query": "密封圈 压装顺序 扭矩上限",
+        "expected": "WI-B1-CAL-4821-B.pdf #P12",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P12",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-B1-CAL-4821-B.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "安全件 焊接 质量部 会签",
+        "expected": "WI-B1-DSK-2350-B.pdf #P8",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P8",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-B1-DSK-2350-B.pdf",
+          "CN-B1-DSK-2350-SAFETY.pdf",
+          "PC-OP70-WELDING.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAP-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "制动钳体 装配 点检表",
+        "expected": "SOP-GENERAL-ASSEMBLY.pdf #P5",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P5",
+        "hit_rank": 1,
+        "top5_files": [
+          "SOP-GENERAL-ASSEMBLY.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-B.pdf",
+          "GL-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "OP20 密封圈 压装 工序卡",
+        "expected": "PC-B1-CAL-4821-A.pdf #P3",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P3",
+        "hit_rank": 1,
+        "top5_files": [
+          "PC-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "PC-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "总成 气密测试",
+        "expected": "PC-B1-CAL-4821-A.pdf #P4",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P4",
+        "hit_rank": 1,
+        "top5_files": [
+          "PC-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-B.pdf",
+          "SOP-GENERAL-ASSEMBLY.pdf",
+          "CN-B1-CAL-4821-A2B.pdf"
+        ]
+      },
+      {
+        "query": "扭矩扳手 气密检具 校准",
+        "expected": "GL-B1-CAL-4821-A.pdf #P1",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "GL-COMMON-GAUGE.pdf",
+          "PC-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "检具 换版 扭矩扳手 设定值",
+        "expected": "GL-B1-CAL-4821-A.pdf #P2",
+        "hit": true,
+        "page_exact": false,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "GL-COMMON-GAUGE.pdf",
+          "CN-B1-CAL-4821-A2B.pdf"
+        ]
+      },
+      {
+        "query": "通规 尺寸抽检",
+        "expected": "GL-COMMON-GAUGE.pdf #P6",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P6",
+        "hit_rank": 1,
+        "top5_files": [
+          "GL-COMMON-GAUGE.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "GL-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "密封圈 材质 换版 更改说明",
+        "expected": "CN-B1-CAL-4821-A2B.pdf #P1",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P1",
+        "hit_rank": 1,
+        "top5_files": [
+          "CN-B1-CAL-4821-A2B.pdf",
+          "PC-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-B.pdf",
+          "PC-B1-CAL-4821-A.pdf"
+        ]
+      },
+      {
+        "query": "替代料 补列 人工映射",
+        "expected": "CN-B1-CAL-4821-A2B.pdf #P2",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P2",
+        "hit_rank": 1,
+        "top5_files": [
+          "CN-B1-CAL-4821-A2B.pdf",
+          "GL-B1-CAL-4821-A.pdf",
+          "GL-COMMON-GAUGE.pdf",
+          "PC-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf"
+        ]
+      },
+      {
+        "query": "卡钳装饰罩 卡扣 压合",
+        "expected": "WI-B1-CAP-4821-A.pdf #P7",
+        "hit": true,
+        "page_exact": true,
+        "hit_page": "P7",
+        "hit_rank": 1,
+        "top5_files": [
+          "WI-B1-CAP-4821-A.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "CN-B1-CAL-4821-A2B.pdf",
+          "WI-B1-CAL-4821-A.pdf",
+          "PC-B1-CAL-4821-A.pdf"
+        ]
+      }
+    ],
+    "total": 13,
+    "recall_at_5": 1.0,
+    "page_exact_rate": 0.9231,
+    "hit_count": 13,
+    "page_ok_count": 12
+  }
+}

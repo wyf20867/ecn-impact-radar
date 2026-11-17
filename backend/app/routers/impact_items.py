@@ -2,6 +2,9 @@
 """影响项 CRUD：增删改只在 ECN 草稿态开放（人工确认点在提交会签之前）。"""
 from __future__ import annotations
 
+import csv
+from pathlib import Path
+
 from fastapi import APIRouter, Query
 from sqlalchemy.exc import IntegrityError
 
@@ -17,6 +20,30 @@ from app.schemas import (
 )
 
 router = APIRouter(prefix="/impact-items", tags=["影响项"])
+
+# 只读 PLM BOM 导出快照：与 MCP 工具同源，只读定位行号，绝不写回。
+_BOM_SNAPSHOT = Path(__file__).resolve().parents[3] / "mcp_server" / "corpus" / "bom_snapshot.csv"
+
+
+@router.get("/bom-rows")
+def bom_rows(current_user: CurrentUser, part_no: str = Query(..., min_length=1)) -> dict:
+    """按零件号在只读 BOM 快照中定位行号与父子关系，供 BOM 行号自动带出。"""
+    kw = part_no.strip()
+    hits: list[dict[str, object]] = []
+    with _BOM_SNAPSHOT.open("r", encoding="utf-8-sig", newline="") as f:
+        for line_no, row in enumerate(csv.DictReader(f), start=1):
+            parent = row.get("parent_part_no", "").strip()
+            child = row.get("child_part_no", "").strip()
+            if kw.lower() in parent.lower() or kw.lower() in child.lower():
+                hits.append({
+                    "row_no": line_no,
+                    "parent": parent,
+                    "child": child,
+                    "version": row.get("version", "").strip(),
+                    "qty": row.get("qty", "").strip(),
+                    "note": row.get("note", "").strip(),
+                })
+    return ok({"part_no": kw, "rows": hits, "source": _BOM_SNAPSHOT.name})
 
 
 def _get_ecn_or_404(db, ecn_id: int) -> Ecn:

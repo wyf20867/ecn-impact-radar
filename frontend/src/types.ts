@@ -5,7 +5,7 @@ export type Role = 'ENGINEER' | 'QUALITY' | 'PURCHASE' | 'WORKSHOP' | 'ADMIN'
 export type EcnStatus = 'draft' | 'pending' | 'signed' | 'logged' | 'published'
 export type ItemStatus = 'draft' | 'confirmed' | 'signed' | 'rejected'
 export type SignoffStatus = 'pending' | 'approved' | 'rejected'
-export type SignoffAction = 'approve' | 'reject'
+export type SignoffAction = 'approve' | 'reject' | 'withdraw'
 export type ObjectType = 'BOM_NODE' | 'WORK_INSTRUCTION' | 'PROCESS_CARD' | 'GAUGE_LIST'
 
 export interface UserInfo {
@@ -126,6 +126,7 @@ export interface ChangeLog {
   operator: string | null
   workshop_notified: number // 0 / 1
   published_at: string | null
+  created_at: string | null
 }
 export interface ChangeLogCreatePayload {
   ecn_id: number

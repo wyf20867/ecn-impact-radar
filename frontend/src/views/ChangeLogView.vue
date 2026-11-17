@@ -22,6 +22,9 @@
         <span class="toolbar-spacer" />
         <el-button v-if="canLog" type="primary" :icon="EditPen" @click="openLog">登记台账</el-button>
         <el-button v-if="canPublish" type="danger" :icon="Promotion" @click="onPublish">人工发布</el-button>
+        <el-button v-if="canFollowUp" type="primary" plain :icon="EditPen" @click="onFollowUp">
+          {{ followUpLabel }}
+        </el-button>
       </div>
 
       <template v-if="currentEcn">
@@ -55,10 +58,10 @@
         </div>
 
         <!-- 换版展示：每条台账的 A → B 版本变更、通知状态、操作人、发布时刻 -->
-        <div class="section-title logs-title">台账与换版记录<small>按登记顺序排列</small></div>
+        <div class="section-title logs-title">台账与换版记录<small>按登记时间倒序，最近动作在前</small></div>
 
         <div v-if="logs.length" class="log-list">
-          <div v-for="log in logs" :key="log.id" class="log-row">
+          <div v-for="log in sortedLogs" :key="log.id" class="log-row">
             <div class="lr-rail"><span class="lr-dot" :class="{ 'is-published': !!log.published_at }"></span></div>
             <div class="lr-body">
               <div class="lr-top">
@@ -70,14 +73,16 @@
                   </template>
                   <span v-else class="lr-nover">无版本变更</span>
                 </span>
-                <el-tag :type="log.workshop_notified === 1 ? 'success' : 'info'" size="small">
+                <el-tag v-if="log.action === '换版登记'" :type="log.workshop_notified === 1 ? 'success' : 'info'" size="small">
                   {{ log.workshop_notified === 1 ? '已通知车间换版' : '未通知车间' }}
                 </el-tag>
+                <el-tag v-else-if="isFollowUp(log.action)" type="primary" size="small">跟进留痕</el-tag>
               </div>
               <div class="lr-meta">
                 <span class="lr-kv"><span class="k">动作</span>{{ log.action || '—' }}</span>
-                <span class="lr-kv"><span class="k">操作人</span>{{ log.operator || '—' }}</span>
-                <span class="lr-kv"><span class="k">发布时刻</span><span class="mono">{{ formatTime(log.published_at) }}</span></span>
+                <span class="lr-kv"><span class="k">操作人</span>{{ displayName(log.operator) }}</span>
+                <span class="lr-kv"><span class="k">登记时间</span><span class="mono">{{ formatTime(log.created_at) }}</span></span>
+                <span v-if="log.published_at" class="lr-kv"><span class="k">发布时刻</span><span class="mono">{{ formatTime(log.published_at) }}</span></span>
               </div>
             </div>
           </div>
@@ -121,7 +126,9 @@ import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'elem
 import { EditPen, Promotion, Right, Tickets } from '@element-plus/icons-vue'
 import { api } from '@/api'
 import { authState } from '@/stores/auth'
+import { logAction } from '@/stores/userAudit'
 import { statusLabel, statusTagType, formatTime } from '@/labels'
+import { displayName } from '@/stores/userNames'
 import type { Ecn, ChangeLog, ChangeLogCreatePayload } from '@/types'
 
 const route = useRoute()
@@ -135,11 +142,36 @@ const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
 const canLog = computed(() => isEngineer.value && currentEcn.value?.status === 'signed')
 const canPublish = computed(() => isEngineer.value && currentEcn.value?.status === 'logged')
 
+// 发布后跟进：质量 / 采购 / 车间各登记自己也有一环（动作名与后端 FOLLOW_UP_ACTIONS 对齐）
+const FOLLOW_UP_LABELS: Record<string, string> = {
+  QUALITY: '质量换版确认',
+  PURCHASE: '采购供应商通知',
+  WORKSHOP: '车间换版完成',
+}
+const FOLLOW_UP_VALUES = Object.values(FOLLOW_UP_LABELS)
+const currentRole = computed(() => authState.user?.role ?? '')
+const followUpLabel = computed(() => FOLLOW_UP_LABELS[currentRole.value] ?? '登记跟进')
+// 各角色说明不同，且直接预填到输入框，省去手写；用户仍可修改。
+const FOLLOW_UP_DEFAULTS: Record<string, string> = {
+  QUALITY: '来料检验规范已换 B 版，首件检验按新版执行',
+  PURCHASE: '已通知供应商切换 B 版物料，旧版库存已隔离',
+  WORKSHOP: '工位 WI 已换 B 版，旧版已回收',
+}
+const followUpDefault = computed(() => FOLLOW_UP_DEFAULTS[currentRole.value] ?? '')
+const canFollowUp = computed(() =>
+  currentRole.value in FOLLOW_UP_LABELS && currentEcn.value?.status === 'published',
+)
+function isFollowUp(action: string | null): boolean {
+  return !!action && FOLLOW_UP_VALUES.some((v) => action.startsWith(v))
+}
+
 // 发布时刻取最后一条带 published_at 的台账（publish 接口会回写最新台账的该字段）
 const publishedAt = computed<string | null>(() => {
   const rows = logs.value.filter((l) => !!l.published_at)
   return rows.length ? rows[rows.length - 1].published_at : null
 })
+// 接口按 id 升序返回，界面倒序展示，最近登记 / 跟进的一眼能看到。
+const sortedLogs = computed(() => logs.value.slice().reverse())
 
 async function loadEcn(): Promise<void> {
   try {
@@ -208,6 +240,9 @@ async function saveLog(): Promise<void> {
       workshop_notified: formData.workshop_notified ? 1 : 0,
     }
     await api.createLog(payload)
+    logAction('台账', '登记台账', ecn.ecn_no,
+      `${payload.action} ${payload.from_version ?? ''}→${payload.to_version ?? ''}${payload.workshop_notified ? '；通知车间' : ''}`,
+      authState.user?.username ?? 'unknown')
     ElMessage.success('已登记台账，主单进入 logged')
     dialogVisible.value = false
     await loadEcn()
@@ -235,8 +270,40 @@ async function onPublish(): Promise<void> {
   }
   try {
     await api.publishEcn(ecn.id)
+    logAction('台账', '人工发布', ecn.ecn_no, '由人点击发布，主单进入 published', authState.user?.username ?? 'unknown')
     ElMessage.success('已人工发布，主单进入 published')
     await loadEcn()
+    await fetchLogs()
+  } catch {
+    // 统一错误提示
+  }
+}
+
+// ---- 发布后跟进：质量 / 采购 / 车间各自的收口动作 ----
+async function onFollowUp(): Promise<void> {
+  const ecn = currentEcn.value
+  if (!ecn || !canFollowUp.value) return
+  let note = ''
+  try {
+    const res = await ElMessageBox.prompt(
+      `已按你的角色预填${followUpLabel.value}说明，可直接登记或修改（200 字内）。`,
+      followUpLabel.value,
+      {
+        confirmButtonText: '登记',
+        cancelButtonText: '取消',
+        inputValue: followUpDefault.value,
+        inputPlaceholder: '可直接修改后登记',
+        inputValidator: (v: string) => v.length <= 200 || '最多 200 字',
+      },
+    )
+    note = (res.value ?? '').trim()
+  } catch {
+    return
+  }
+  try {
+    await api.createFollowUp({ ecn_id: ecn.id, note: note || undefined })
+    logAction('台账', followUpLabel.value, ecn.ecn_no, note, authState.user?.username ?? 'unknown')
+    ElMessage.success('跟进已留痕')
     await fetchLogs()
   } catch {
     // 统一错误提示
@@ -250,7 +317,12 @@ async function onPublish(): Promise<void> {
 .form-row :deep(.el-form-item) { margin-bottom: 18px; }
 
 /* 台账列表：左侧竖轴 + 右侧扁平行，避免时间线节点过大 */
-.log-list { display: flex; flex-direction: column; }
+/* 记录多了不把页面撑长：固定高度内滚动，最近一条默认可见。 */
+.log-list {
+  display: flex; flex-direction: column;
+  max-height: 420px; overflow-y: auto; padding-right: 6px;
+  scrollbar-width: thin;
+}
 .log-row { display: flex; gap: 12px; }
 .lr-rail {
   position: relative; flex: none; width: 12px;

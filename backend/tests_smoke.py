@@ -281,7 +281,7 @@ def main() -> int:
             rag = httpx.Client(base_url=BASE_URL, timeout=40.0)
             try:
                 r = rag.get("/docs/search", headers=H, params={
-                    "q": "作业指导书", "part_no": "DEMO-PART-001", "top_k": 3,
+                    "q": "作业指导书", "part_no": "B1-CAL-4821", "top_k": 3,
                 })
                 d = data_of(r)
                 items = d.get("items") if isinstance(d.get("items"), list) else []
@@ -305,7 +305,7 @@ def main() -> int:
                       and dp.get("simulated") is True, rp)
                 # 未登录访问 /docs/preview -> 401
                 ru = rag.get("/docs/preview", params={
-                    "file_name": "WI-DEMO-PART-001-A.pdf", "page": "P12",
+                    "file_name": "WI-B1-CAL-4821-A.pdf", "page": "P12",
                 })
                 check("未登录访问 /docs/preview -> 401", ru.status_code == 401, ru)
                 # 不存在的依据出处 -> 404

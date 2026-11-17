@@ -81,6 +81,7 @@ class ChangeLogOut(_ORMOut):
     operator: str | None = None
     workshop_notified: int = 0
     published_at: datetime | None = None
+    created_at: datetime | None = None
 
 
 # ---------- 入参模型 ----------
@@ -160,6 +161,15 @@ class ChangeLogCreate(BaseModel):
     from_version: str | None = None
     to_version: str | None = None
     workshop_notified: int = Field(default=0, ge=0, le=1)
+
+
+class FollowUpCreate(BaseModel):
+    """发布后跟进留痕：质量 / 采购 / 车间各登记自己那一步的完成情况。
+
+    动作由服务端按角色映射，前端不能自报动作；note 追加在动作后，不新增表字段。
+    """
+    ecn_id: int
+    note: str | None = Field(default=None, max_length=200)
 
 
 # ---------- 管理员用户管理（仅 ADMIN 可调） ----------

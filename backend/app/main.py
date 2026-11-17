@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.errors import ok, register_exception_handlers
-from app.routers import auth, change_logs, docs, ecn, impact_items, signoffs
+from app.routers import audit, auth, change_logs, docs, ecn, impact_items, signoffs
 
 app = FastAPI(
     title="ECN 影响雷达 API",
@@ -43,6 +43,7 @@ app.include_router(impact_items.router)
 app.include_router(signoffs.router)
 app.include_router(change_logs.router)
 app.include_router(docs.router)
+app.include_router(audit.router)
 
 
 @app.get("/health", tags=["运维"])

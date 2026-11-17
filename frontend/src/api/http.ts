@@ -1,5 +1,5 @@
 import { ElMessage } from 'element-plus'
-import { clearAuth, getToken } from '@/stores/auth'
+import { clearAuth, getToken, isAuthSwitching } from '@/stores/auth'
 import type { Resp } from '@/types'
 
 // 统一请求层：BASE_URL 用相对路径 '/'，由 vite dev proxy 把业务前缀转发到 8000。
@@ -56,7 +56,11 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const unauthorized = response.status === 401 || payload.code === 1001
   if (unauthorized && !skipAuthRedirect) {
     clearAuth()
-    ElMessage.error(payload.msg || '登录已失效，请重新登录')
+    // 主动退出 / 切账号时，旧账号在途请求的 401 属于预期，静默处理；
+    // 真正被动失效（token 过期等）仍提示，并跳登录。
+    if (!isAuthSwitching() && window.location.pathname !== '/login') {
+      ElMessage.error(payload.msg || '登录已失效，请重新登录')
+    }
     if (window.location.pathname !== '/login') {
       window.location.assign('/login')
     }

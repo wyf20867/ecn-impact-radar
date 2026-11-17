@@ -41,3 +41,13 @@ export function clearAuth(): void {
   localStorage.removeItem(TOKEN_KEY)
   localStorage.removeItem(USER_KEY)
 }
+
+// 主动退出 / 切换账号后，上一账号在途请求可能返回 401。这类 401 是预期内的，
+// 不该再弹红色报错。标记一个短时间窗口，请求层只在这段窗口内静默 401。
+let authSwitchUntil = 0
+export function markAuthSwitch(): void {
+  authSwitchUntil = Date.now() + 5000
+}
+export function isAuthSwitching(): boolean {
+  return Date.now() < authSwitchUntil
+}

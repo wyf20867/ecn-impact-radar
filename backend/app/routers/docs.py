@@ -31,6 +31,16 @@ def _preview_url(file_name: str, page: str) -> str:
     return "/docs/preview?" + urlencode({"file_name": file_name, "page": page})
 
 
+@router.get("/docs/candidates")
+def doc_candidates(db: DbSession, current_user: CurrentUser) -> dict:
+    """列出 doc_index 已登记的依据（file_name + page_no），供新增/编辑影响项模糊选择；只读。"""
+    rows = db.execute(
+        select(DocIndex.file_name, DocIndex.page_no).distinct().order_by(DocIndex.file_name)
+    ).all()
+    items = [{"file_name": r[0], "page": r[1]} for r in rows if r[0]]
+    return ok({"items": items})
+
+
 @router.get("/docs/search")
 async def search_docs(
     current_user: CurrentUser,

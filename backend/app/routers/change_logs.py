@@ -4,14 +4,21 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Query
 
-from app.constants import Code, EcnStatus
+from app.constants import Code, EcnStatus, Role
 from app.deps import CurrentUser, DbSession, EngineerUser
 from app.errors import BizError, ok
 from app.models import ChangeLog, Ecn
 from app.rules import assert_quality_sign_for_logged, assert_transition
-from app.schemas import ChangeLogCreate, ChangeLogOut, page_payload
+from app.schemas import ChangeLogCreate, ChangeLogOut, FollowUpCreate, page_payload
 
 router = APIRouter(prefix="/change-logs", tags=["变更台账"])
+
+# 发布后三个配合角色的跟进动作：动作名由服务端按角色固定，前端不能自报。
+FOLLOW_UP_ACTIONS = {
+    Role.QUALITY.value: "质量换版确认",
+    Role.PURCHASE.value: "采购供应商通知",
+    Role.WORKSHOP.value: "车间换版完成",
+}
 
 
 @router.get("")
@@ -61,6 +68,43 @@ def create_log(body: ChangeLogCreate, db: DbSession, current_user: EngineerUser)
     )
     db.add(log)
     ecn.status = EcnStatus.LOGGED.value
+    db.commit()
+    db.refresh(log)
+    return ok(ChangeLogOut.model_validate(log).model_dump(mode="json"))
+
+
+@router.post("/follow-up")
+def create_follow_up(body: FollowUpCreate, db: DbSession, current_user: CurrentUser) -> dict:
+    """发布后跟进留痕：质量 / 采购 / 车间各登记自己那一步已完成。
+
+    - 仅已发布（published）的 ECN 可登记；工艺员走原有的登记 / 发布路径。
+    - 只写 append-only change_log，不改主单状态、不改 BOM、不给车间推送任何自动动作。
+    - 动作名按当前登录角色由服务端固定，operator 必为本人，防冒签。
+    """
+    action = FOLLOW_UP_ACTIONS.get(current_user.role)
+    if action is None:
+        raise BizError(Code.NO_PERMISSION, "仅质量 / 采购 / 车间可登记发布后跟进", 403)
+
+    ecn = db.get(Ecn, body.ecn_id)
+    if ecn is None:
+        raise BizError(Code.NOT_FOUND, "ECN 不存在", 404)
+    if ecn.status != EcnStatus.PUBLISHED.value:
+        raise BizError(
+            Code.ILLEGAL_STATUS,
+            "仅已发布的 ECN 可登记跟进；请先完成登记台账与人工发布",
+            409,
+        )
+
+    note = (body.note or "").strip()
+    log = ChangeLog(
+        ecn_id=body.ecn_id,
+        action=f"{action}：{note}" if note else action,
+        from_version=None,
+        to_version=None,
+        operator=current_user.username,
+        workshop_notified=0,
+    )
+    db.add(log)
     db.commit()
     db.refresh(log)
     return ok(ChangeLogOut.model_validate(log).model_dump(mode="json"))

@@ -69,19 +69,49 @@ def create_signoff(body: SignoffCreate, db: DbSession, current_user: CurrentUser
     if current_user.role != target_role:
         raise BizError(Code.NO_PERMISSION, "角色不匹配，不能签署其他角色的会签", 403)
     action = body.action.lower()
-    if action not in ("approve", "reject"):
-        raise BizError(Code.INVALID_PARAM, "action 仅可为 approve / reject", 422)
+    if action not in ("approve", "reject", "withdraw"):
+        raise BizError(Code.INVALID_PARAM, "action 仅可为 approve / reject / withdraw", 422)
 
     ecn = db.get(Ecn, body.ecn_id)
     if ecn is None:
         raise BizError(Code.NOT_FOUND, "ECN 不存在", 404)
-    # 会签只在待签态开放
-    if ecn.status != EcnStatus.PENDING.value:
-        raise BizError(Code.ILLEGAL_STATUS, "仅待签(pending)状态可会签", 409)
+    # 确认只在会签中开放；已会签(signed)但未登台账时，允许签字人本人「退回」撤回自己的确认，
+    # 用于签错纠正。登记台账(logged)及之后一律锁定，不可再改会签。
+    signoff_open = ecn.status in (EcnStatus.PENDING.value, EcnStatus.SIGNED.value)
+    if not signoff_open or (action == "approve" and ecn.status != EcnStatus.PENDING.value):
+        raise BizError(
+            Code.ILLEGAL_STATUS,
+            "仅会签中(pending)可确认；已会签(signed)仅可本人退回纠错，登记台账后不再开放",
+            409,
+        )
+
+    # 同一角色不可重复确认：最新一条有效会签已是 approved，再 approve 一律拒绝。
+    # 若要改主意须先「退回」（走驳回回流），退回后重新提交会签才可再次确认。
+    latest_mine = latest_effective_signoff(db, body.ecn_id, target_role)
+    if (
+        action == "approve"
+        and latest_mine is not None
+        and latest_mine.status == SignoffStatus.APPROVED.value
+    ):
+        raise BizError(
+            Code.ILLEGAL_STATUS,
+            f"{target_role} 已确认过，不能重复确认；如需修改请先退回重算",
+            409,
+        )
+    # 未确认不可退回：只能撤回「自己已经做出」的确认，未确认时无从退起。
+    if (
+        action in ("reject", "withdraw")
+        and (latest_mine is None or latest_mine.status != SignoffStatus.APPROVED.value)
+    ):
+        raise BizError(
+            Code.ILLEGAL_STATUS,
+            f"{target_role} 尚未确认，不能撤回；请先「确认」本单，再决定是否撤回",
+            409,
+        )
 
     new_status = (
-        SignoffStatus.APPROVED.value
-        if action == "approve"
+        SignoffStatus.APPROVED.value if action == "approve"
+        else SignoffStatus.WITHDRAWN.value if action == "withdraw"
         else SignoffStatus.REJECTED.value
     )
     # S2 / D1 第 4 问 A：append-only。每次确认 / 驳回都 INSERT 一条不可变留痕，
@@ -104,14 +134,26 @@ def create_signoff(body: SignoffCreate, db: DbSession, current_user: CurrentUser
         "note": "会签顺序为软校验，强约束由 D4 智能体强化；安全件质量签为硬约束",
     }
 
-    if new_status == SignoffStatus.REJECTED.value:
-        # 驳回回流：pending -> draft，影响清单回到可编辑（状态机 + D1 第 9 问 A）
+    if new_status == SignoffStatus.WITHDRAWN.value:
+        # 本人撤回确认：只撤回自己这一栏，主单保持会签中；不动影响清单，
+        # 不要求工艺员重交，本人或其他角色仍可继续确认。
+        if ecn.status == EcnStatus.SIGNED.value:
+            assert_transition(ecn.status, EcnStatus.PENDING.value)
+            ecn.status = EcnStatus.PENDING.value
+        hint["next"] = "已撤回你的确认，主单保持会签中；不影响其他人，你可以重新确认"
+    elif new_status == SignoffStatus.REJECTED.value:
+        # 真正的驳回：整单回到草稿（pending / signed 均可），影响清单恢复可编辑，
+        # 由工艺员改完后重新提交会签——与「本人撤回确认」明确区分。
         assert_transition(ecn.status, EcnStatus.DRAFT.value)
         ecn.status = EcnStatus.DRAFT.value
         db.query(ImpactItem).filter(ImpactItem.ecn_id == body.ecn_id).update(
             {ImpactItem.status: ItemStatus.DRAFT.value}
         )
-        hint["next"] = "清单已退回草稿，工艺员可重算并再次提交"
+        hint["next"] = (
+            "清单已退回草稿，可重算后再次提交"
+            if target_role == Role.ENGINEER.value
+            else "已驳回并退回草稿，工艺员需修改清单后重新提交会签"
+        )
     else:
         # S1：pending -> signed 必须对 SIGNOFF_ORDER 每个角色逐一校验，
         # 以「该角色最新一条非 pending 会签」为准；seed 预置的 pending 占位行

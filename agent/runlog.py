@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """运行记录：按 api_spec.md 第 4 节，每个智能体每次调用记录 6 段并追加写 JSONL。
 
-交付证据样例写在 ``docs/agent_runs/d4_demo_run.jsonl``（append-only）。
+交付证据样例写在 ``docs/reports/d4_demo_run.jsonl``（append-only）。
 提供 ``enabled`` 开关：selftest 反复运行时置 False，只留在内存不写文件，
 避免把样例文件撑大；需要出交付证据时才置 True 追加写入。
 """
