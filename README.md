@@ -73,7 +73,7 @@ docs/
 - [x] 角色差异：按角色显隐导航与落地工作台；业务数据共享是正确设计，差异在权责
 - [x] 评估三行数字（脚本 `docs/d6_evaluate.py` 可复跑）：检索召回 **13/13=100%**、端到端 BOM 召回 **4/4=100%** / 依据文档召回 **1/7=14%**（瓶颈在 A3 查询构造，已归因）；编制时长取 `created_at→首次提交会签`，人工基线 3.5h 属甲方估计非自测成果；会签轮次 99×1 + 8×2
 - [x] 注入漏项测漏检：5 样本检出率 **4/5=80%**（`uv run python docs/d7_inject_miss_test.py`）
-- [x] 交付物：源码 + harness md（本目录 5 份）+ 逐字稿 `docs/项目文档/13-D7-逐字稿.md` + 视频 `docs/assets/video/ecn_radar_explainer.mp4`（4:04）+ git 日志（`git log --oneline`）
+- [x] 交付物：源码 + harness md（本目录 5 份）+ 逐字稿 `docs/项目文档/13-D7-逐字稿.md` + 视频 `docs/assets/video/ecn_radar_explainer.mp4`（3:36 / 1080p）+ git 日志（`git log --oneline`）
 
 ## 长期记忆（勿删）
 
