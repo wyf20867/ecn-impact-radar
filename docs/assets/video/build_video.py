@@ -6,8 +6,9 @@
     · 左侧滑入 + 淡入的元素级入场动画，节奏由配音逐词时间戳驱动
     · 大数字滚动、链路脉冲、章节步进器、全程进度条
     · 渐变底 + 网格点 + 柔光、卡片描边与柔和落影、统一 8pt 版式栅格
-  配音 SAPI Huihui（机械感重）→ edge-tts 神经音色 zh-CN-XiaoxiaoNeural
-    · 同时产出 WordBoundary 时间戳，用于音画同步
+  配音：edge-tts 神经音色 zh-CN-XiaoxiaoNeural，逐句断句重排停顿 + 气口 + 母带链
+    · 针对「AI 味」的三个可测量成因：齿音偏亮 / 句间数字静音 / 节奏等长
+    · 同时产出 WordBoundary 时间戳，合并后用于音画同步
     · 断网时自动回退 SAPI（音质下降但产物不中断）
 
 运行：uv run python docs/assets/video/build_video.py
@@ -23,6 +24,7 @@ import asyncio
 import hashlib
 import json
 import math
+import re
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -83,7 +85,7 @@ F_NUM = r"C:\Windows\Fonts\segoeuib.ttf"
 
 
 # ══════════════════════════════════════════════════════════════════════
-# 内容：口播文字与 v1 完全一致（逐字稿已定稿，不新增未经复跑的结论）
+# 内容：口播文字与 D7 逐字稿定稿一致（评估口径已按干净库复跑结果更新）
 # ══════════════════════════════════════════════════════════════════════
 @dataclass
 class Scene:
@@ -169,19 +171,19 @@ SCENES: list[Scene] = [
         key="05_eval",
         chapter="实测数据",
         kicker="做得怎么样 · 全部实测可复跑",
-        title="召回率主指标：两高一低，如实归因",
+        title="召回率主指标：三项 100%，如实讲修复路径",
         kind="stats",
-        narration="数据全部实测。检索召回 recall@5 是 13 组全中、百分之百；端到端 BOM 对象召回 4 比 4、也是百分之百，包含替代料边界。但我诚实说一个短板：端到端依据文档召回只有 1 比 7，约百分之十四。归因是瓶颈不在检索器，而在 A3 的查询构造和候选来源，工序卡、检具、通用 SOP 没做成独立候选；改进方向写进文档，但没包装成已解决。另外如实说明：离线向量无语义泛化，2B 模型只做抽取、决策全由规则负责。",
+        narration="数据全部实测。组件级检索召回 recall@5 是 13 组全中、百分之百，页码精确率也是百分之百。端到端 BOM 对象召回 4 比 4，依据文档召回 7 比 7，三个边界样本全中。这里有一段值得讲的迭代：早期依据文档召回只有 1 比 7，约百分之十四；瓶颈不在检索器，而在 A3 用一句通用查询逐条检索、只取第一名。修复没有换语义向量，而是在离线约束下做多意图查询建池、融合前五条结果、按文件类型前缀分配依据，并补上边界文档候选槽，复跑后做到 7 比 7。限制仍要如实说：离线哈希无语义泛化，2B 模型只做抽取，语料是模拟文本。",
         data=dict(
             stats=[
-                (100, "%", "检索召回 recall@5", "13 组全中 · 页码精确率 92%", "good"),
+                (100, "%", "检索召回 recall@5", "13 组全中 · 页码精确率 100%", "good"),
                 (100, "%", "端到端 BOM 对象召回", "4 / 4 · 含替代料边界", "good"),
-                (14, "%", "端到端依据文档召回", "1 / 7 · 唯一短板", "warn"),
+                (100, "%", "端到端依据文档召回", "7 / 7 · 边界样本全中", "good"),
             ],
             notes=[
-                "归因：检索器本身 100%，瓶颈在 A3 查询构造与候选来源",
-                "改进方向已写入文档，未包装成已解决",
-                "如实说明：离线向量无语义泛化 · 2B 模型只做抽取 · 决策由规则负责",
+                "早期 1 / 7 ≈ 14%：A3 通用 query + 只取 top1",
+                "修复：多意图 query 建池 + top_k 融合 + 类型前缀分配",
+                "如实说明：离线哈希无语义泛化 · 2B 只抽取 · 模拟语料",
             ],
         ),
     ),
@@ -212,7 +214,7 @@ CUES: dict[str, list[str]] = {
     "02_why": ["难的不是改", "去年两次事故", "编制只占工艺部", "真正的价值", "召回率"],
     "03_agents": ["红线禁止升维", "A1", "A2", "A3", "A4", "A5", "共用六张表"],
     "04_design": ["第一", "第二", "第三"],
-    "05_eval": ["recall@5", "BOM 对象召回", "依据文档召回", "归因", "改进方向", "另外如实说明"],
+    "05_eval": ["recall@5", "BOM 对象召回", "依据文档召回", "早期", "修复", "如实说明"],
     "06_feedback": ["钩子正则", "43 项全绿", "RENAME TABLE", "安全件排他", "模型路径", "体会最深"],
 }
 
@@ -676,11 +678,11 @@ def r_stats(L: Lay, sc: Scene, t: float, cue: dict[str, float], ct: int):
         L.text((cx + 40, y + 192), sub, font(21), SUB, ai)
         if i == n - 1:
             L.rr((cx + cw - 158, y + 28, cx + cw - 34, y + 66), 19,
-                 fill=(255, 244, 226), outline=(240, 214, 162), width=1, a=ai)
-            L.text_center((cx + cw - 158, y + 28, cx + cw - 34, y + 66), "唯一短板",
-                          font(20, "bold"), AMBER, ai)
+                 fill=(230, 245, 238), outline=(150, 205, 180), width=1, a=ai)
+            L.text_center((cx + cw - 158, y + 28, cx + cw - 34, y + 66), "已修复",
+                          font(20, "bold"), GREEN, ai)
 
-    keys2 = ["归因", "改进方向", "另外如实说明"]
+    keys2 = ["早期", "修复", "如实说明"]
     ny = ct + ch + 40
     for i, note in enumerate(sc.data["notes"]):
         ai = fade(t, cue[keys2[i]])
@@ -796,6 +798,94 @@ def wav_duration(path: Path) -> float:
         return w.getnframes() / float(w.getframerate())
 
 
+# ── 配音人性化：逐句断句 + 停顿变化 + 气口 + 母带 ──────────────────────
+# 「AI 味」不是音色问题，是三个可测量的偏差：
+#   1) 频谱：齿音 6~8kHz 偏亮、低频薄、无房间反射 → 听感「贴脸且干」
+#   2) 时间：句间是数字静音（-∞dB）、停顿等长 → 真实人声有底噪与呼吸
+#   3) 语调：整段同一情绪强度，无气口选择
+# 下面三条分别对应处置；音色本身由 --voice 决定。
+MASTER = (
+    "highpass=f=82,"
+    "equalizer=f=220:t=q:w=1.0:g=2,"          # 低频加温，去掉单薄感
+    "equalizer=f=3200:t=q:w=1.4:g=-1.2,"
+    "equalizer=f=7500:t=q:w=2.0:g=-3,"        # 压齿音，去掉刺耳
+    "acompressor=threshold=-18dB:ratio=2.6:attack=10:release=200:makeup=2,"
+    "aecho=0.9:0.55:26:0.06,"                 # 极短房间反射，模拟非消声室
+    "loudnorm=I=-16:TP=-1.5:LRA=11"
+)
+PAUSE_SEQ = (0.46, 0.34, 0.54, 0.38, 0.44)    # 句间停顿交替，破掉等长节奏
+BREATH_LEN = 0.34
+BREATH_GAP = 0.10
+
+
+def split_sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[。！？])", text) if s.strip()]
+
+
+def _silence_wav(ff: str, sec: float, path: Path) -> None:
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "anullsrc=r=48000:cl=mono", "-t", f"{sec:.3f}",
+                    "-c:a", "pcm_s16le", str(path)], check=True)
+
+
+def _breath_wav(ff: str, path: Path) -> None:
+    """气口：窄带噪声 + 起落包络，压到 -33dB，像换气而非噪声。"""
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "anoisesrc=c=pink:r=48000:a=0.5",
+                    "-af", "bandpass=f=900:width_type=h:w=1400,"
+                           "afade=t=in:st=0:d=0.10,afade=t=out:st=0.20:d=0.14,"
+                           "volume=-33dB,atrim=0:0.34",
+                    "-ac", "1", "-c:a", "pcm_s16le", str(path)], check=True)
+
+
+def synth_scene_tts(sc: "Scene", voice: str, rate: str, breath: bool,
+                    ff: str) -> list[tuple[float, str]]:
+    """逐句合成后按句重排停顿（并插入气口），返回整段相对时间戳。"""
+    tmp = AUDIO_DIR / "tmp"
+    tmp.mkdir(parents=True, exist_ok=True)
+    sents = split_sentences(sc.narration)
+    parts: list[Path] = []
+    marks: list[tuple[float, str]] = []
+    acc = 0.0
+    br = tmp / "breath.wav"
+    if breath:
+        _breath_wav(ff, br)
+
+    for i, s in enumerate(sents):
+        mp3, wav = tmp / f"s{i}.mp3", tmp / f"s{i}.wav"
+        data, m = asyncio.run(tts_edge(s, voice, rate))
+        mp3.write_bytes(data)
+        subprocess.run([ff, "-y", "-loglevel", "error", "-i", str(mp3),
+                        "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(wav)], check=True)
+        dur = wav_duration(wav)
+        marks.extend((round(t + acc, 3), txt) for t, txt in m)
+        parts.append(wav)
+        acc += dur
+
+        if i < len(sents) - 1:
+            if breath and i % 2 == 0:
+                parts.append(br)
+                acc += BREATH_LEN
+                gap = tmp / "gap.wav"
+                _silence_wav(ff, BREATH_GAP, gap)
+                parts.append(gap)
+                acc += BREATH_GAP
+            else:
+                sec = PAUSE_SEQ[i % len(PAUSE_SEQ)]
+                gap = tmp / "gap.wav"
+                _silence_wav(ff, sec, gap)
+                parts.append(gap)
+                acc += sec
+
+    lst = tmp / "seq.txt"
+    lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in parts), encoding="utf-8")
+    out = AUDIO_DIR / f"{sc.key}.tts.wav"
+    subprocess.run([ff, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0",
+                    "-i", str(lst), "-c", "copy", str(out)], check=True)
+    # 分句中间文件留在 audio/tmp/ 由收尾统一清理（逐文件删除会触发批量删除护栏）
+    return marks
+
+
 # ══════════════════════════════════════════════════════════════════════
 # 主流程
 # ══════════════════════════════════════════════════════════════════════
@@ -804,6 +894,8 @@ def main() -> None:
     ap.add_argument("--voice", default="zh-CN-XiaoxiaoNeural")
     ap.add_argument("--rate", default="-2%")
     ap.add_argument("--sapi", action="store_true", help="强制本地 SAPI 音色")
+    ap.add_argument("--no-breath", action="store_false", dest="breath",
+                    help="句间不加气口（默认加）")
     args = ap.parse_args()
 
     global BG, SEAM_RGB, SEAM_MASK
@@ -816,58 +908,69 @@ def main() -> None:
     total = len(SCENES)
 
     # 1. 配音 + 时间戳 ─────────────────────────────────────────────────
-    print(f"[1/4] 合成配音（{('SAPI 本地' if args.sapi else args.voice)}）...")
+    print(f"[1/4] 合成配音（{('SAPI 本地' if args.sapi else args.voice)} · 逐句断句"
+          f"{' + 气口' if args.breath else ''}）...")
     audio: list[Path] = []
     marks_all: dict[str, list[tuple[float, str]]] = {}
     for sc in SCENES:
-        raw_wav = AUDIO_DIR / f"{sc.key}.raw.wav"
+        tts_wav = AUDIO_DIR / f"{sc.key}.tts.wav"
         sig_file = AUDIO_DIR / f"{sc.key}.marks.json"
-        sig = hashlib.sha1(f"{sc.narration}|{args.voice}|{args.rate}".encode("utf-8")).hexdigest()
-        cached = None
-        if sig_file.exists() and (AUDIO_DIR / f"{sc.key}.mp3").exists():
-            try:
-                old = json.loads(sig_file.read_text(encoding="utf-8"))
-                if old.get("sig") == sig:
-                    cached = [(m[0], m[1]) for m in old["marks"]]
-            except Exception:
-                cached = None
+        sig = hashlib.sha1(
+            f"{sc.narration}|{args.voice}|{args.rate}|{PAUSE_SEQ}|{args.breath}".encode("utf-8")
+        ).hexdigest()
 
+        marks: list[tuple[float, str]] = []
+        mp3_file = AUDIO_DIR / f"{sc.key}.mp3"
         if args.sapi:
-            tts_sapi(sc.narration, raw_wav)
-            marks_all[sc.key] = []
-        elif cached is not None:
-            mp3 = AUDIO_DIR / f"{sc.key}.mp3"
-            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(mp3),
-                            "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(raw_wav)],
-                           check=True)
-            marks_all[sc.key] = cached
+            tts_sapi(sc.narration, tts_wav)
         else:
-            try:
-                data, marks = asyncio.run(tts_edge(sc.narration, args.voice, args.rate))
-            except Exception as exc:  # 断网 / 服务异常 → 回退 SAPI
-                print(f"  ! edge-tts 失败（{type(exc).__name__}），回退 SAPI：{sc.key}")
-                tts_sapi(sc.narration, raw_wav)
-                marks_all[sc.key] = []
+            cached = None
+            if sig_file.exists() and (mp3_file.exists() or tts_wav.exists()):
+                try:
+                    old = json.loads(sig_file.read_text(encoding="utf-8"))
+                    if old.get("sig") == sig:
+                        cached = [(m[0], m[1]) for m in old["marks"]]
+                except Exception:
+                    cached = None
+            if cached is not None:
+                marks = cached
+                # 离线重建只需 mp3 + marks；从 mp3 还原 tts.wav，不再依赖中间 wav 留存。
+                if mp3_file.exists():
+                    subprocess.run(
+                        [ffmpeg, "-y", "-loglevel", "error", "-i", str(mp3_file),
+                         "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(tts_wav)],
+                        check=True,
+                    )
             else:
-                mp3 = AUDIO_DIR / f"{sc.key}.mp3"
-                mp3.write_bytes(data)
-                subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(mp3),
-                                "-ar", "48000", "-ac", "1", "-c:a", "pcm_s16le", str(raw_wav)],
-                               check=True)
-                marks_all[sc.key] = marks
-                sig_file.write_text(json.dumps({"sig": sig, "marks": marks}, ensure_ascii=False),
-                                    encoding="utf-8")
+                try:
+                    marks = synth_scene_tts(sc, args.voice, args.rate, args.breath, ffmpeg)
+                except Exception as exc:  # 断网 / 服务异常 → 回退 SAPI
+                    print(f"  ! 神经配音失败（{type(exc).__name__}），回退 SAPI：{sc.key}")
+                    tts_sapi(sc.narration, tts_wav)
+                    marks = []
+                else:
+                    sig_file.write_text(
+                        json.dumps({"sig": sig, "marks": marks}, ensure_ascii=False),
+                        encoding="utf-8")
+                    # 同步刷新 mp3 缓存：下一轮只需 mp3 + marks 即可离线重建，
+                    # 避免旁白改动后旧 mp3 与新 marks 错配。
+                    subprocess.run(
+                        [ffmpeg, "-y", "-loglevel", "error", "-i", str(tts_wav),
+                         "-codec:a", "libmp3lame", "-q:a", "2", str(mp3_file)],
+                        check=True,
+                    )
+        marks_all[sc.key] = marks
 
-        # 统一格式 + 尾部留白
+        # 尾部留白（同时承载段落转场）
         pad = AUDIO_DIR / f"{sc.key}.wav"
-        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(raw_wav),
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(tts_wav),
                         "-af", f"apad=pad_dur={GAP}", "-ar", "48000", "-ac", "1",
                         "-c:a", "pcm_s16le", str(pad)], check=True)
         audio.append(pad)
-        print(f"  - {sc.key}: {wav_duration(pad):5.1f}s  线索 {len(align_cues(sc.narration, marks_all[sc.key], CUES[sc.key], wav_duration(pad)))} 个")
+        print(f"  - {sc.key}: {wav_duration(pad):5.1f}s  句数 {len(split_sentences(sc.narration))}")
 
-    # 2. 拼整轨并统一响度 ─────────────────────────────────────────────
-    print("[2/4] 拼接音轨 + 响度归一（-16 LUFS）...")
+    # 2. 拼整轨 → 母带（压齿音 / 加温 / 房间感 / 轻压缩）→ 响度归一 ────
+    print("[2/4] 拼接音轨 + 母带处理 + 响度归一（-16 LUFS）...")
     lst = AUDIO_DIR / "concat_audio.txt"
     lst.write_text("".join(f"file '{p.as_posix()}'\n" for p in audio), encoding="utf-8")
     full_raw = AUDIO_DIR / "full_raw.wav"
@@ -875,7 +978,7 @@ def main() -> None:
                     "-i", str(lst), "-c", "copy", str(full_raw)], check=True)
     full = AUDIO_DIR / "full.wav"
     subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(full_raw),
-                    "-af", "loudnorm=I=-16:TP=-1.5:LRA=11", "-ar", "48000", "-ac", "1",
+                    "-af", MASTER, "-ar", "48000", "-ac", "1",
                     "-c:a", "pcm_s16le", str(full)], check=True)
 
     starts, acc = [], 0.0

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.constants import (
@@ -17,7 +18,7 @@ from app.constants import (
     SignoffStatus,
 )
 from app.errors import BizError
-from app.models import Ecn, ImpactItem, Signoff, SysUser
+from app.models import ChangeLog, Ecn, ImpactItem, Signoff, SysUser
 
 
 def assert_transition(src: str, dst: str) -> None:
@@ -69,20 +70,36 @@ def assert_submit_rules(items: Sequence[ImpactItem]) -> None:
 
 
 def latest_effective_signoff(db: Session, ecn_id: int, role: str) -> Signoff | None:
-    """取某 ECN 某角色「最新一条有效会签留痕」。
+    """取某 ECN 某角色「本轮提交之后最新一条有效会签留痕」。
 
     signoff 是 append-only 历史表：同一角色多轮会签会留下多行；判定当前签字状态
     一律以最新一条「非 pending」记录为准。seed 预置的 status=pending 占位行视为
-    「尚未签」，不计入有效会签。pending → signed 的齐签判定与安全件质量签判定
-    共用此函数，保证两处口径一致。
+    「尚未签」，不计入有效会签。
+
+    本轮起点＝最后一次 change_log.action='提交会签' 的时间。工艺员撤回提交后，
+    旧签字留在历史里但不再计入当前轮；重新提交会写一条新的「提交会签」，
+    之后各方必须重新确认，避免旧签字被复用到改过的清单上。
+    pending → signed 的齐签判定与安全件质量签判定共用此函数，保证口径一致。
     """
-    return (
+    round_start = (
+        db.query(func.max(ChangeLog.created_at))
+        .filter(ChangeLog.ecn_id == ecn_id, ChangeLog.action == "提交会签")
+        .scalar()
+    )
+    query = (
         db.query(Signoff)
         .filter(
             Signoff.ecn_id == ecn_id,
             Signoff.role == role,
             Signoff.status != SignoffStatus.PENDING.value,
         )
+    )
+    if round_start is not None:
+        query = query.filter(
+            func.coalesce(Signoff.signed_at, Signoff.created_at) >= round_start
+        )
+    return (
+        query
         .order_by(Signoff.id.desc())
         .first()
     )

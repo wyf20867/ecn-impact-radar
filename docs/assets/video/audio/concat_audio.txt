@@ -1,6 +1,0 @@
-file 'D:/ECN 影响雷达/docs/assets/video/audio/01_title.wav'
-file 'D:/ECN 影响雷达/docs/assets/video/audio/02_why.wav'
-file 'D:/ECN 影响雷达/docs/assets/video/audio/03_agents.wav'
-file 'D:/ECN 影响雷达/docs/assets/video/audio/04_design.wav'
-file 'D:/ECN 影响雷达/docs/assets/video/audio/05_eval.wav'
-file 'D:/ECN 影响雷达/docs/assets/video/audio/06_feedback.wav'

@@ -213,36 +213,19 @@ def submit_ecn(ecn_id: int, db: DbSession, current_user: EngineerUser) -> dict:
 
 @router.post("/{ecn_id}/withdraw")
 def withdraw_ecn(ecn_id: int, db: DbSession, current_user: EngineerUser) -> dict:
-    """撤回提交：pending -> draft（仅工艺员，且本轮尚无任何会签表态）。
+    """撤回提交：pending -> draft（仅工艺员），直接退回影响项核对页改清单。
 
-    与「退回重算」是两件事，不能混：
-    - 退回：某个已确认的角色改变态度，必须写一条 signoff（append-only 会签证据）；
-    - 撤回：制单人在无人表态前收回提交，**不写 signoff**，只记一条台账事件。
-      把撤回塞进 signoff 会让「谁签了、谁没签」这张证据表变脏。
+    与「撤回确认 / 退回重算」是两件事，不能混：
+    - 撤回确认 / 退回：某个已确认的角色改变态度，必须写一条 signoff（append-only 会签证据）；
+    - 撤回提交：制单人把整单收回草稿改清单，**不写 signoff**，只记一条台账事件。
+      不管此前有没有人签过，都可以撤回；旧签字留痕不动，但不再计入新一轮。
 
-    为什么要求「本轮无人签过」：signoff append-only，旧签字既不能删也不能替别人
-    补作废行（那等于代签）。若带着他人签字撤回再改清单，重新提交时旧的 approved
-    会被当作有效会签复用 —— 等于让质量部为改过的清单背书，违反「每条影响项须
-    本人确认」的口径。一旦有人签过，改清单只能走「退回重算」。
+    旧签字不会被删改：latest_effective_signoff 只认「本轮提交之后」的签字，
+    撤回后重新提交会开新一轮，旧签字自然失效，各方须重新确认。
     """
     ecn = _get_ecn_or_404(db, ecn_id)
     if ecn.status != EcnStatus.PENDING.value:
-        raise BizError(Code.ILLEGAL_STATUS, "仅「待签」（pending）状态可撤回提交", 409)
-
-    signed = (
-        db.query(Signoff)
-        .filter(
-            Signoff.ecn_id == ecn_id,
-            Signoff.status != SignoffStatus.PENDING.value,
-        )
-        .count()
-    )
-    if signed:
-        raise BizError(
-            Code.ILLEGAL_STATUS,
-            f"已有 {signed} 条会签表态，不能撤回提交；如需修改清单请走「退回重算」",
-            409,
-        )
+        raise BizError(Code.ILLEGAL_STATUS, "仅「会签中」（pending）状态可撤回提交", 409)
 
     # 状态机：pending -> draft（清单回到可编辑）
     assert_transition(ecn.status, EcnStatus.DRAFT.value)

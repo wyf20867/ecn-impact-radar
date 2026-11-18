@@ -100,7 +100,7 @@
                   {{ rejectLabel }}
                 </el-button>
                 <el-button
-                  v-if="canReject" link type="danger" :loading="signing"
+                  v-if="canReject && !isEngineer" link type="danger" :loading="signing"
                   @click="doSign('reject')"
                 >退回工艺员重算</el-button>
                 <el-button v-if="isEngineer" :icon="Back" :loading="signing" :disabled="!canWithdraw" @click="doWithdraw">
@@ -262,15 +262,13 @@ const rejectTip = computed(() => {
   return ''
 })
 
-// 本轮是否已有人表态（含工艺员自己）
-const anySigned = computed(() => roleCells.value.some((c) => c.status !== 'pending'))
-// 撤回提交：制单人在「无人表态」前收回提交，不是退回、不写会签留痕
+// 撤回提交＝工艺员把整单退回影响项核对页改清单，不管此前有没有人签过。
+// 不写会签留痕；旧签字在历史里保留，但重新提交后按新一轮重新确认。
 const canWithdraw = computed(() =>
-  isEngineer.value && !!currentEcn.value && currentEcn.value.status === 'pending' && !anySigned.value,
+  isEngineer.value && !!currentEcn.value && currentEcn.value.status === 'pending',
 )
 const withdrawTip = computed(() => {
   if (!isEngineer.value || !currentEcn.value || currentEcn.value.status !== 'pending') return ''
-  if (anySigned.value) return '已有会签表态，不能撤回提交；如需改清单请走「撤回确认」。'
   return ''
 })
 
@@ -376,10 +374,11 @@ async function doSign(action: SignoffAction): Promise<void> {
 async function doWithdraw(): Promise<void> {
   const ecn = currentEcn.value
   if (!ecn || !canWithdraw.value) return
+  // 一次二次确认：说明后果后由用户显式点击才真正撤回。
   try {
     await ElMessageBox.confirm(
-      '撤回后本单回到草稿，影响清单恢复可编辑；本轮还没有任何人签字，因此不产生会签留痕。改完需重新提交会签。',
-      '撤回提交？',
+      '撤回后本单回到草稿，直接带你去「影响项核对」页修改清单；旧会签留痕保留但不再计入，改完需重新提交，各方重新确认。',
+      '撤回提交',
       { confirmButtonText: '撤回并去修改', cancelButtonText: '取消', type: 'warning' },
     )
   } catch {

@@ -129,6 +129,8 @@ async def run(ctx: RunContext, a1: AgentResult) -> AgentResult:
         ),
         "llm_reason": llm_reason,
         "keywords": list(pkg.get("keywords") or []),
+        # A3 多意图查询需要原始变更要点，避免只靠零件号 + 泛化词检索
+        "summary": str(pkg.get("summary") or ""),
     }
     record(
         ctx,
