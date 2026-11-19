@@ -40,10 +40,9 @@ ecn_radar/
 
 docs/
 ├─ *.py                 可运行脚本：演示(e2e)/评估/注入漏检/建演示数据/生成流程图
-├─ assets/              可视化素材：flowcharts / screenshots / video
+├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ screenshots
 ├─ reports/             运行结果：评估 JSON / 运行日志 / 智能体运行记录
-├─ archive/             一次性迁移脚本（已用完，留档）
-└─ 项目文档/            逐字稿
+└─ archive/             一次性迁移脚本（已用完，留档）
 ```
 
 > 规律：**根目录是"跑什么的"，docs/assets 是"看什么的"，docs/reports 是"跑出来什么"，.workbuddy 是"记住什么"。**
@@ -73,7 +72,7 @@ docs/
 - [x] 角色差异：按角色显隐导航与落地工作台；业务数据共享是正确设计，差异在权责
 - [x] 评估三行数字（干净演示库、`docs/d6_evaluate.py` 可复跑）：检索召回 **13/13=100%**、页码精确率 **13/13=100%**；端到端 BOM 对象召回 **4/4=100%** / 依据文档召回 **7/7=100%** / 边界样本 **3/3**（A3 多意图 query + top_k 融合 + 类型前缀分配修复了原 1/7 短板）；编制时长取 `created_at→首次提交会签`，人工基线 3.5h 属甲方估计非自测成果；干净库会签轮次 6 份已提交 ECN 均为 1 轮
 - [x] 注入漏项测漏检：5 样本检出率 **4/5=80%**（`uv run python docs/d7_inject_miss_test.py`）
-- [x] 交付物：源码 + harness md（本目录 5 份）+ 逐字稿 `docs/项目文档/13-D7-逐字稿.md` + 视频 `docs/assets/video/ecn_radar_explainer.mp4`（3:57 / 1080p，v3：评估口径已更新为 7/7 并讲清 14%→100% 修复路径）+ git 日志（`git log --oneline`）
+- [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ git 历史（`git log --oneline`）
 
 ## 长期记忆（勿删）
 
