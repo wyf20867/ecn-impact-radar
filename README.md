@@ -21,7 +21,7 @@ cd frontend && npm install && npm run dev -- --host 127.0.0.1      # 终端 2：
 ```
 
 浏览器打开 `http://127.0.0.1:5173/login`，五个演示账号一键填充，统一口令见 `backend/seed.py`。
-演示前若库被测试脚本污染：`uv run python docs/build_demo_data.py --reset`（幂等，恢复 7 张干净演示单）。
+演示前若库被测试脚本污染：`uv run python docs/build_demo_data.py --reset`（幂等，恢复 23 张干净演示单：`ECN-2026-0001..0004` + `0101..0119`，覆盖五态；另有 5 个内置演示账号）。
 
 > 首次检索拉起 MCP server + Chroma 约 11 秒冷启动，属正常。
 
@@ -30,9 +30,9 @@ cd frontend && npm install && npm run dev -- --host 127.0.0.1      # 终端 2：
 ```
 ecn_radar/
 ├─ AGENTS.md / README.md / requirements.md / db_schema.md / api_spec.md   ← 必交的 harness 规范
-├─ db_schema.sql / pyproject.toml / uv.lock                               ← 建表 + 依赖
+├─ LICENSE / db_schema.sql / pyproject.toml / uv.lock                     ← 许可 / 建表 / 依赖
 ├─ backend/     后端 FastAPI + 6 张表模型 + 测试
-├─ frontend/    前端 Vue3 五个页面
+├─ frontend/    前端 Vue3 五个业务页面 + 管理员用户页
 ├─ agent/       A1–A5 五个智能体 + 编排器
 ├─ mcp_server/  MCP server + 语料 + 入库
 ├─ docs/        脚本与素材（见下）
@@ -71,8 +71,8 @@ docs/
 - [x] 90 秒演示路径（`uv run python docs/d5_e2e.py` PASS 37/37）
 - [x] 角色差异：按角色显隐导航与落地工作台；业务数据共享是正确设计，差异在权责
 - [x] 评估三行数字（干净演示库、`docs/d6_evaluate.py` 可复跑）：检索召回 **13/13=100%**、页码精确率 **13/13=100%**；端到端 BOM 对象召回 **4/4=100%** / 依据文档召回 **7/7=100%** / 边界样本 **3/3**（A3 多意图 query + top_k 融合 + 类型前缀分配修复了原 1/7 短板）；编制时长取 `created_at→首次提交会签`，人工基线 3.5h 属甲方估计非自测成果；干净库会签轮次 6 份已提交 ECN 均为 1 轮
-- [x] 注入漏项测漏检：5 样本检出率 **4/5=80%**（`uv run python docs/d7_inject_miss_test.py`）
-- [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ git 历史（`git log --oneline`）
+- [x] 注入漏项测漏检：5 样本检出率 **5/5=100%**（`uv run python docs/d7_inject_miss_test.py`；A3 修复后原 INJ-01 作业指导书换版与 INJ-05 通用 SOP 均已命中）
+- [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ `LICENSE`（MIT）+ git 历史（`git log --oneline`）；逐字稿与讲解视频已从版本库移除，不再列入交付物
 
 ## 长期记忆（勿删）
 

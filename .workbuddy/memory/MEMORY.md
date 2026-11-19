@@ -28,14 +28,14 @@
 - **模型（D4）**：Ollama `qwen3.5:2b` + `ChatOllama`（`reasoning=False`、`num_predict=128`、超时 90s）；模型只抽取与解释，校验/状态/安全件/确认闸门/签字人全由 `backend/app/rules.py` 等确定性规则决定，关键字段规则优先。安全件质量签是进入 `logged` 的**必要条件不是排他条件**，工具层不得因 safety_flag 拒绝其他角色会签，硬校验在 `assert_quality_sign_for_logged`。人工确认闸门在提交会签前，默认拒绝；发布仅显式 publish + 真人触发。
 - **前后端链路（D5/D6）**：5 路由 `/login /ecn /impact /signoff /changelog`（后加 `/users`，ADMIN 专属）。`/docs/search` 经 MCP 协议调 `doc_search`，失败 503 不降级不伪造；`/docs/preview` 按 file+page 查原文，人工回填 `PUT /impact-items/{id}`。字段非空≠依据可回链，演示文件名须与 `mcp_server/corpus/docs_data.py` 一致。提交会签与人工发布均二次确认。vite dev proxy 每条前缀必须 `bypass`（Accept 含 text/html → `/index.html`），否则 `/ecn` 页面导航被代理劫持成裸 JSON。**2026-11-17 补 `/audit` 前缀**：用户管理页调 `/audit/history`，漏配时 SPA 兜底回 HTML 200，前端解析失败弹「请求失败（HTTP 200）」。
 - **角色（D6b/D7e）**：业务数据跨角色共享是对的，差异在权责（写 ECN / 签 / 发布 / 管账号）；ADMIN 登录落 `/users`、会签角色落 `/signoff`、默认 `/ecn`；导航按角色显隐。sys_user 未加启用位。发布后质量 / 采购 / 车间各有一次跟进留痕（复用 change_log，动作按角色固定：质量换版确认 / 采购供应商通知 / 车间换版完成），否则除会签外无事可做。
-- **演示库（D7）**：规整 11 张单（0001..0004 + 0101..0107，五态）+ 5 演示账号；测试残留已迁 `ecn_radar_testarchive`（备份 `D:/_ECN演示库清理备份_20261116/db_dump/`）。**演示/验收前必跑 `uv run python docs/build_demo_data.py --reset`**。视频 `docs/assets/video/ecn_radar_explainer.mp4`（3:57 / 1080p30，v3：评估口径已更新为 7/7 并讲清 14%→100% 修复路径；沿用 PIL 逐帧动效 + 推入式换页 + edge-tts 神经音色，配音缓存在 `audio/*.mp3`+`*.marks.json` 支持断网重建，断网可 `--sapi` 回退），不用联网计费服务；依赖不写 pyproject。逐字稿 `docs/项目文档/13-D7-逐字稿.md`。19 份文档已精简为这 1 份，根目录只留 AGENTS/README/requirements/db_schema/api_spec。
+- **演示库（D7）**：规整 23 张单（0001..0004 + 0101..0119，五态）+ 5 内置演示账号（当前库另有用户自建账号）；测试残留已迁 `ecn_radar_testarchive`（备份 `D:/_ECN演示库清理备份_20261116/db_dump/`）。**演示/验收前必跑 `uv run python docs/build_demo_data.py --reset`**。讲解视频与 D7 逐字稿已在提交 `3701f7a` 中按用户要求从版本库移除（历史提交 `d86b341` 可追回），不再作为交付物；根目录只留 AGENTS/README/requirements/db_schema/api_spec，另加 `LICENSE`（MIT）。
 - **视觉（D7b）**：`frontend/src/theme.css` 是设计系统 v2 唯一源；卡片 10px 圆角双段柔阴影，表格只留横向分割线，标签浅底同色字无描边 6px 圆角；基元 `.kv/.meta-grid/.role-tile/.empty-state/.row-actions/.panel`；窄屏用 `useCompact.ts` 隐藏次要列。顶栏「服务正常」，登录页「账号登录/登录」。用户管理页＝同卡「用户管理 / 操作日志」两页签，日志仍写「仅在当前浏览器留痕」。
 - **用户 ID / 列表顺序（D7c，2026-11-17，用户多次纠正后定稿）**：界面「ID」是**表格行号**（`el-table-column type="index"` + `indexMethod` 分页序号），固定在左边、永远 1..n；**按角色（类型）分组排序时动人不动 ID**。内部 `sys_user.id` 不展示，仅用于编辑/删除请求，且不可改；`_next_user_id()` 显式分配 `max(id)+1`（register/create_user/seed 一致），IntegrityError→409；编辑弹窗不放 ID，PUT 无 id 字段。备份 `D:/_ECN用户ID重排备份/sys_user_before_reid.sql`。库表 AUTO_INCREMENT 仍 10112 被护栏挡住未 ALTER；显式分配下不影响使用，若要压回需人工确认。
 
 ## 实测数字（均已内联 README）
 
-HTTP 冒烟 69/69；护栏 9/9；规则 3/3；MCP 17/17、client 5/5；D4 含模型 19/19、纯规则 18/18；D5 e2e 37/37；D6 干净演示库实测：检索 recall@5 13/13=100%、页码精确率 13/13=100%、BOM 对象召回 4/4、依据文档召回 7/7=100%、边界样本 3/3（原 1/7=14% 已由 A3 多意图 query + top_k 融合 + 类型前缀分配 + 边界候选槽修复）；干净库会签轮次 6 份已提交 ECN 均 1 轮；注入漏项检出率 4/5=80%；机器编制耗时 0.0s vs 人工 3.5h（甲方估计）。反馈循环累计七轮，细节见 `SKILL.md`。
+HTTP 冒烟 69/69；护栏 9/9；规则 3/3；MCP 17/17、client 5/5；D4 含模型 19/19、纯规则 18/18；D5 e2e 37/37；D6 干净演示库实测：检索 recall@5 13/13=100%、页码精确率 13/13=100%、BOM 对象召回 4/4、依据文档召回 7/7=100%、边界样本 3/3（原 1/7=14% 已由 A3 多意图 query + top_k 融合 + 类型前缀分配 + 边界候选槽修复）；干净库会签轮次 6 份已提交 ECN 均 1 轮；注入漏项检出率 5/5=100%（A3 修复后原漏检的作业指导书换版与通用 SOP 均命中）；机器编制耗时 0.0s vs 人工 3.5h（甲方估计）。反馈循环累计七轮，细节见 `SKILL.md`。
 
 ## 交付物
 
-源码仓库 + harness + D7 逐字稿 + 讲解视频 + git 日志 + 5 张智能体流程图；D1–D7 全部交付完毕。
+源码仓库 + harness + LICENSE + git 日志 + 5 张智能体流程图；逐字稿与讲解视频已按用户提交移出版本库；D1–D7 全部交付完毕。

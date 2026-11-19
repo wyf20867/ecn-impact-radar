@@ -2,17 +2,17 @@
   "口径": "注入已知应列对象，检出率 = 命中数 / 注入数；漏列不可接受，误列不罚",
   "source": "题面第⑨节第 3 问 A / 注入已知漏项测漏检",
   "total": 5,
-  "hit": 4,
-  "detection_rate": 0.8,
+  "hit": 5,
+  "detection_rate": 1.0,
   "rows": [
     {
       "id": "INJ-01",
       "kind": "作业指导书换版",
       "expect_ref": "WI-B1-CAL-4821-B",
       "note": "普通件：指导书换版对象，应被 A3 检索召回",
-      "hit": false,
-      "predicted_count": 24,
-      "cleanup": "已清理测试单（影响项 12 条）"
+      "hit": true,
+      "predicted_count": 38,
+      "cleanup": "已清理测试单（影响项 19 条）"
     },
     {
       "id": "INJ-02",
@@ -20,8 +20,8 @@
       "expect_ref": "B1-CAL-4821-02",
       "note": "BOM 邻域子件，应被 A2 召回",
       "hit": true,
-      "predicted_count": 24,
-      "cleanup": "已清理测试单（影响项 12 条）"
+      "predicted_count": 38,
+      "cleanup": "已清理测试单（影响项 19 条）"
     },
     {
       "id": "INJ-03",
@@ -29,8 +29,8 @@
       "expect_ref": "B1-CAL-4821-01R",
       "note": "替代料未在 BOM 标出，靠邻域兜底召回",
       "hit": true,
-      "predicted_count": 24,
-      "cleanup": "已清理测试单（影响项 12 条）"
+      "predicted_count": 38,
+      "cleanup": "已清理测试单（影响项 19 条）"
     },
     {
       "id": "INJ-04",
@@ -38,8 +38,8 @@
       "expect_ref": "PC-B1-CAL-4821-A",
       "note": "工序卡 OP20，应被 A3 检索召回",
       "hit": true,
-      "predicted_count": 24,
-      "cleanup": "已清理测试单（影响项 12 条）"
+      "predicted_count": 38,
+      "cleanup": "已清理测试单（影响项 19 条）"
     },
     {
       "id": "INJ-05",
@@ -47,8 +47,8 @@
       "expect_ref": "SOP-GENERAL-ASSEMBLY",
       "note": "文件名不含零件号、正文才引用，最易漏列",
       "hit": true,
-      "predicted_count": 24,
-      "cleanup": "已清理测试单（影响项 12 条）"
+      "predicted_count": 38,
+      "cleanup": "已清理测试单（影响项 19 条）"
     }
   ],
   "known_limit": "本测试在离线字符 bigram 向量（无语义泛化）与固定模拟语料上跑，只证明方法在该分布上的召回行为，不代表真实产线水平"
