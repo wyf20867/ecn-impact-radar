@@ -233,7 +233,9 @@
           </div>
           <pre class="preview-text mono">{{ preview.text }}</pre>
           <div class="preview-foot">
-            <el-button v-if="preview.pdf_url" type="primary" plain @click="openPdf">打开 PDF</el-button>
+            <el-button v-if="preview.pdf_url" type="primary" plain :loading="pdfLoading" @click="togglePdf">
+              {{ pdfOpen ? '收起 PDF' : '查看 PDF' }}
+            </el-button>
             <span v-if="backfillHint" class="tip lock-hint">{{ backfillHint }}</span>
             <el-button
               type="success" :icon="Check" :loading="backfilling"
@@ -243,6 +245,10 @@
               用该命中回填依据
             </el-button>
           </div>
+          <iframe
+            v-if="pdfOpen && pdfUrl" :src="pdfUrl"
+            class="pdf-frame" title="依据原文 PDF"
+          />
         </div>
       </template>
     </el-drawer>
@@ -250,7 +256,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Aim, Check, Plus, Promotion, Search } from '@element-plus/icons-vue'
@@ -531,8 +537,19 @@ const q = ref('')
 const hits = ref<DocHit[]>([])
 const searching = ref(false)
 const preview = ref<DocPreviewData | null>(null)
+const pdfOpen = ref(false)
+const pdfLoading = ref(false)
+const pdfUrl = ref<string | null>(null)
 const selectedHit = ref<DocHit | null>(null)
 const backfilling = ref(false)
+
+function clearPdf(): void {
+  if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value)
+  pdfUrl.value = null
+  pdfOpen.value = false
+  pdfLoading.value = false
+}
+onBeforeUnmount(clearPdf)
 // 是否已触发零件号兜底检索：仅用于界面标注，单次检索最多兜底一次
 const widened = ref(false)
 
@@ -543,6 +560,7 @@ function openDrawer(row: ImpactItem): void {
   q.value = row.object_ref || row.evidence_file || ''
   hits.value = []
   preview.value = null
+  clearPdf()
   selectedHit.value = null
   widened.value = false
   drawerVisible.value = true
@@ -564,6 +582,7 @@ async function runSearch(): Promise<void> {
   }
   searching.value = true
   preview.value = null
+  clearPdf()
   selectedHit.value = null
   widened.value = false
   const keyword = q.value.trim()
@@ -595,10 +614,26 @@ async function onPreview(hit: DocHit): Promise<void> {
   } catch {
     // 404 / 未命中：http.ts 已统一展示 msg，此处清空预览，提示人工核对后回填
     preview.value = null
+    clearPdf()
   }
 }
-function openPdf(): void {
-  if (preview.value?.pdf_url) window.open(preview.value.pdf_url, '_blank', 'noopener')
+async function togglePdf(): Promise<void> {
+  const file = preview.value?.pdf_url
+  if (!file) return
+  if (pdfOpen.value || pdfUrl.value) {
+    clearPdf()
+    return
+  }
+  pdfLoading.value = true
+  try {
+    const blob = await api.fetchPdfBlob(decodeURIComponent(file.split('/').pop() ?? ''))
+    pdfUrl.value = URL.createObjectURL(blob)
+    pdfOpen.value = true
+  } catch {
+    ElMessage.error('PDF 打开失败，请稍后重试')
+  } finally {
+    pdfLoading.value = false
+  }
 }
 
 async function backfill(): Promise<void> {
@@ -659,4 +694,8 @@ async function backfill(): Promise<void> {
   gap: 12px; margin-top: 12px; flex-wrap: wrap;
 }
 .lock-hint { color: var(--color-text-warning, #854F0B); }
+.pdf-frame {
+  width: 100%; height: 520px; margin-top: 14px;
+  border: 1px solid var(--line); border-radius: 8px; background: #fff;
+}
 </style>

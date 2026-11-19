@@ -25,6 +25,10 @@ const proxy = Object.fromEntries(
       target: backend,
       changeOrigin: true,
       bypass(req) {
+        // PDF 即使在浏览器新标签/iframe 中打开，Accept 也含 text/html；
+        // 必须放行给后端，否则会被 SPA 兜底成 index.html 并跳回 /ecn。
+        const url = String(req.url ?? '')
+        if (url.startsWith('/docs/pdf/')) return undefined
         const accept = String(req.headers.accept ?? '')
         if (accept.includes('text/html')) return '/index.html'
         return undefined

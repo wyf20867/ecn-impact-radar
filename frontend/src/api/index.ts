@@ -1,4 +1,5 @@
 import { request } from './http'
+import { getToken } from '@/stores/auth'
 import type {
   AdminUserCreatePayload,
   AdminUserUpdatePayload,
@@ -83,6 +84,14 @@ export const api = {
     request<DocSearchData>('/docs/search', { params }),
   previewDoc: (params: { file_name: string; page: number | string }) =>
     request<DocPreviewData>('/docs/preview', { params }),
+  // PDF 用 blob 拉取：iframe 不会自动携带 Authorization，必须在 fetch 时显式带 token。
+  fetchPdfBlob: async (fileName: string): Promise<Blob> => {
+    const resp = await fetch(`/docs/pdf/${encodeURIComponent(fileName)}`, {
+      headers: { Authorization: `Bearer ${getToken()}` },
+    })
+    if (!resp.ok) throw new Error(`PDF 读取失败（HTTP ${resp.status}）`)
+    return resp.blob()
+  },
 
   // 会签（append-only 留痕）
   listSignoffs: (params: { ecn_id?: number; page: number; page_size: number }) =>
