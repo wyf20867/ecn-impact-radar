@@ -40,7 +40,7 @@ ecn_radar/
 
 docs/
 ├─ *.py                 可运行脚本：演示(e2e)/评估/注入漏检/建演示数据/生成流程图
-├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ screenshots
+├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ pdfs（生成件 + 公开质量案例）/ screenshots
 ├─ reports/             运行结果：评估 JSON / 运行日志 / 智能体运行记录
 └─ archive/             一次性迁移脚本（已用完，留档）
 ```
@@ -65,7 +65,7 @@ docs/
 - [x] 登录 + 管理员添加用户 + 5 套 CRUD；重启持久化；非法输入/未登录被拒（HTTP 冒烟 69/69）
 - [x] 5 个智能体 A1–A5 钉在一条链上，5 张流程图共 43 节点（`docs/assets/flowcharts/A1..A5.svg`）
 - [x] MCP server（5 工具）+ LangChain client；1 个 RAG + 4 个业务库工具（server 17/17、client 5/5）
-- [x] 影响项可回链依据（文件 + 页码）；阈值往多列偏；人工确认闸门在提交会签前
+- [x] 影响项可回链依据（文件 + 页码）；阈值往多列偏；人工确认闸门在提交会签前；依据原文可直接打开 PDF（生成件来自固定语料，另有 3 份 NHTSA / GPO 公开汽车质量案例，来源见 `mcp_server/corpus/docs_data.py`）
 - [x] 红线三层保障：界面二次确认 + 后端规则 + 工具执行前钩子（护栏自测 9/9）
 - [x] 七轮反馈循环已固化进 `SKILL.md`，每轮「先改规则 → 再修代码 → 同任务复跑」
 - [x] 90 秒演示路径（`uv run python docs/d5_e2e.py` PASS 37/37）

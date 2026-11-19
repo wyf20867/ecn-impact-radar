@@ -7,6 +7,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
 from sqlalchemy import select
 
 from app import mcp_bridge
@@ -20,6 +21,18 @@ from app.models import DocIndex
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
 if str(_PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(_PROJECT_ROOT))
+
+# 由 docs/build_pdfs.py 从固定模拟语料生成，文件名与 doc_index.file_name 一致。
+PDF_DIR = _PROJECT_ROOT / "docs" / "assets" / "pdfs"
+
+
+def _pdf_path(file_name: str) -> Path | None:
+    """按文件名找 PDF：生成件在根目录，真实公开文档在 real/ 子目录。"""
+    name = Path(file_name).name
+    for path in (PDF_DIR / name, PDF_DIR / "real" / name):
+        if path.is_file():
+            return path
+    return None
 
 from mcp_server.corpus import docs_data  # noqa: E402
 
@@ -93,6 +106,23 @@ async def search_docs(
     )
 
 
+@router.get("/docs/pdf/{file_name}")
+def get_pdf(file_name: str, current_user: CurrentUser) -> FileResponse:
+    """只读返回本地示例 PDF；文件名走白名单目录，防路径穿越。"""
+    name = Path(file_name).name
+    if name != file_name or not name.lower().endswith(".pdf"):
+        raise BizError(Code.INVALID_PARAM, "非法 PDF 文件名", 400)
+    path = _pdf_path(name)
+    if path is None:
+        raise BizError(Code.NOT_FOUND, "未找到该 PDF 文件", 404)
+    return FileResponse(
+        path,
+        media_type="application/pdf",
+        filename=name,
+        headers={"Content-Disposition": f'inline; filename="{name}"'},
+    )
+
+
 @router.get("/docs/preview")
 def preview_doc(
     db: DbSession,
@@ -100,7 +130,7 @@ def preview_doc(
     file_name: str = Query(..., description="依据文件名，必填"),
     page: str = Query(..., description="依据页码，必填"),
 ) -> dict:
-    """按 file_name + page 返回本地复现用固定模拟原文（非真实 PDF）。
+    """按 file_name + page 返回固定模拟原文，并给出可打开的本地示例 PDF 地址。
 
     只读 SELECT 校验 (file_name, page_no) 在 doc_index 有登记；不写任何表。
     """
@@ -135,7 +165,8 @@ def preview_doc(
             "text": text,
             "chunk_id": row.chunk_id or "",
             "simulated": True,
-            "note": "本地复现用内联固定模拟文本，非真实 PDF；原文不落盘",
-            "source": "doc_index + corpus",
+            "pdf_url": f"/docs/pdf/{file_name}" if _pdf_path(file_name) is not None else None,
+            "note": "本地复现 PDF 由固定模拟语料生成，非甲方真实工艺文件；原文不落盘",
+            "source": "doc_index + corpus + generated pdf",
         }
     )

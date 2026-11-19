@@ -354,6 +354,63 @@ DOCUMENTS: list[dict[str, Any]] = [
              "轮毂轴承游隙超差（S=8）。子件变更时须复核对应失效模式与控制措施是否需要更新。"),
         ],
     },
+    {
+        "file_name": "REAL-NHTSA-ODI-Engineering-Analysis.pdf",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://static.nhtsa.gov/odi/inv/2015/INOA-EA15001-4970.PDF",
+        "pages": [
+            ("P1",
+             "公开行业质量案例（非本零件）：NHTSA ODI Engineering Analysis EA 15-001，"
+             "Air Bag Inflator Rupture。Investigation opened 02/24/2015，subject air bag inflator rupture。"
+             "Manufacturer and product information: Takata Corporation and multiple OEMs; various MY 2001-2011 models;"
+             "population 11,500,000 estimated. Problem description: inflator(s) may rupture during frontal air bag deployment,"
+             "resulting in metal fragments being propelled into the passenger compartment."),
+            ("P2",
+             "公开行业质量案例（非本零件）：ODI requested additional recalls after field events outside high absolute humidity regions."
+             "The investigation focuses on root cause analysis, other potential defect consequences, identification of affected vehicles scope,"
+             "and adequacy of the remedy. 关键词：安全件 / 缺陷 / 召回 / 根因分析 / 供应商质量 / 影响范围核对。"),
+        ],
+    },
+    {
+        "file_name": "REAL-GPO-Takata-Consent-Order.pdf",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.gpo.gov/fdsys/pkg/FR-2016-12-27/pdf/2016-31065.pdf",
+        "pages": [
+            ("P1",
+             "公开行业质量案例（非本零件）：Federal Register / Vol. 81, No. 248 / December 27, 2016。"
+             "NHTSA consent order and coordinated remedy program for Takata air bag inflators."
+             "The order covers expansion vehicle manufacturers and affected manufacturers, remedy parts supply,"
+             "and phased recall scheduling. 关键词：法规 / 变更控制 / 供应商 / 召回 /  remedial parts / 供应链。"),
+            ("P2",
+             "公开行业质量案例（非本零件）：NHTSA reported ballistic testing on inflators returned from the field,"
+             "and root cause findings applicable to most non-desiccated PSAN frontal inflators."
+             "The likely root cause is a function of time, temperature cycling, and environmental moisture."
+             "Developing and validating new remedy parts can add several months. 关键词：根因 / 环境试验 / 验证 / 换版。"),
+        ],
+    },
+    {
+        "file_name": "REAL-NHTSA-OrbitalATK-RootCause.pdf",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://business.cch.com/plsd/Orbital_ATK_Research_Summary.pdf",
+        "pages": [
+            ("P1",
+             "公开行业质量案例（非本零件）：Takata Inflator Rupture Root Cause Summary Report，"
+             "submitted to NHTSA by Orbital ATK for the Independent Testing Coalition，September 2016。"),
+            ("P5",
+             "公开行业质量案例（非本零件）：Executive Summary。Orbital ATK independent investigation identified three factors:"
+             "pressed phase-stabilized ammonium nitrate propellant without moisture-absorbing desiccant;"
+             "long-term exposure to repeated high-temperature cycling in the presence of moisture;"
+             "inflator assembly that does not adequately prevent moisture intrusion under high humidity."
+             "The investigation covered NHTSA recalls 15E-040 to 15E-043, approximately 23 million inflators."
+             "关键词：根因分析 / 失效模式 / 湿度 / 温度循环 / 设计变更 / 会签追溯。"),
+        ],
+    },
 ]
 
 # 只读 PLM BOM 导出快照位于同目录 bom_snapshot.csv；本模块不写该 CSV，保持只读无写路径。

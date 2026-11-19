@@ -210,8 +210,8 @@
 
         <div v-if="preview" class="card preview-card">
           <div class="section-title">
-            该页原文（模拟）
-            <small>simulated = {{ String(preview.simulated) }}</small>
+            该页原文
+            <small>{{ preview.pdf_url ? 'PDF 可打开' : '仅文本' }}</small>
           </div>
           <div class="meta-grid preview-meta">
             <div class="meta-item">
@@ -233,7 +233,7 @@
           </div>
           <pre class="preview-text mono">{{ preview.text }}</pre>
           <div class="preview-foot">
-            <span class="tip">本页为本地复现用模拟数据，无真实 PDF。</span>
+            <el-button v-if="preview.pdf_url" type="primary" plain @click="openPdf">打开 PDF</el-button>
             <span v-if="backfillHint" class="tip lock-hint">{{ backfillHint }}</span>
             <el-button
               type="success" :icon="Check" :loading="backfilling"
@@ -597,6 +597,10 @@ async function onPreview(hit: DocHit): Promise<void> {
     preview.value = null
   }
 }
+function openPdf(): void {
+  if (preview.value?.pdf_url) window.open(preview.value.pdf_url, '_blank', 'noopener')
+}
+
 async function backfill(): Promise<void> {
   const row = currentRow.value
   const hit = selectedHit.value

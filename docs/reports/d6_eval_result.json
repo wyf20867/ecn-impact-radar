@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-18 20:56:42",
+  "generated_at": "2026-11-19 18:34:09",
   "rag": {
     "cases": [
       {
@@ -205,8 +205,8 @@
     "page_ok_count": 13
   },
   "end_to_end": {
-    "ecn_no": "ECN-D4-20261118205656361875",
-    "ecn_id": 293,
+    "ecn_no": "ECN-D4-20261119183425172865",
+    "ecn_id": 300,
     "final_status": "logged",
     "llm_mode": "rule_fallback",
     "predicted_total": 19,
@@ -319,7 +319,7 @@
       "ECN-2026-0102": 1,
       "ECN-2026-0103": 1,
       "ECN-2026-0119": 1,
-      "ECN-D4-20261118205656361875": 1
+      "ECN-D4-20261119183425172865": 1
     },
     "distribution": {
       "1轮": 7

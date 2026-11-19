@@ -167,6 +167,7 @@ export interface DocPreviewData {
   text: string
   chunk_id: string | null
   simulated: boolean
+  pdf_url: string | null
 }
 
 // 统一返回外壳与列表分页外壳
