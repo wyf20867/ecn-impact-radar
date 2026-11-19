@@ -142,7 +142,7 @@
           <el-input v-model="form.displayName" placeholder="中文姓名，如 张工" maxlength="20" />
         </el-form-item>
         <el-form-item :label="editing ? '重置口令（留空则不修改）' : '初始口令'" prop="password">
-          <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
+          <el-input v-model="form.password" type="password" show-password placeholder="6~72 位，UTF-8 ≤72 字节" />
         </el-form-item>
         <el-form-item label="角色" prop="role">
           <el-select v-model="form.role" style="width: 100%">
@@ -242,7 +242,21 @@ const formRef = ref<FormInstance>()
 const form = reactive({ username: '', displayName: '', password: '', role: 'ADMIN' as Role | string })
 const rules: FormRules = {
   username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入口令', trigger: 'blur' }],
+  password: [
+    {
+      validator: (_rule, value: string, callback) => {
+        // 编辑时留空表示不重置口令；新增时必须满足 6~72 字符且 UTF-8 ≤72 字节
+        if (editing.value && !value) return callback()
+        if (!value) return callback(new Error('请输入口令'))
+        const bytes = new TextEncoder().encode(value).length
+        if (value.length < 6 || value.length > 72 || bytes > 72) {
+          return callback(new Error('密码不合规：需 6~72 字符，且 UTF-8 编码不超过 72 字节'))
+        }
+        callback()
+      },
+      trigger: 'blur',
+    },
+  ],
   role: [{ required: true, message: '请选择角色', trigger: 'change' }],
 }
 

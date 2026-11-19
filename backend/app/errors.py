@@ -57,6 +57,19 @@ def _clean_validation_errors(exc: RequestValidationError) -> list[dict[str, Any]
     return cleaned
 
 
+def _validation_message(exc: RequestValidationError) -> str:
+    """把常见字段的校验失败翻成可操作的提示，避免一律弹「参数非法」。"""
+    for err in exc.errors():
+        loc = [str(x) for x in err.get("loc", [])]
+        if "password" in loc:
+            return "密码不合规：需 6~72 字符，且 UTF-8 编码不超过 72 字节"
+        if "username" in loc:
+            return "用户名不合规：需 1~64 字符，不能为空"
+        if "role" in loc:
+            return "角色不合规：请选择有效的角色"
+    return "参数非法"
+
+
 def register_exception_handlers(app: FastAPI) -> None:
     """把各类异常统一收敛成 {code,msg,data} 格式。"""
 
@@ -66,10 +79,10 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def _validation(request: Request, exc: RequestValidationError) -> JSONResponse:
-        # Pydantic V2 校验失败：统一成 1003 参数非法 + 422，data 带字段级错误明细
+        # Pydantic V2 校验失败：统一成 1003 + 422；msg 指向具体字段，data 带字段级明细
         return _resp(
             Code.INVALID_PARAM,
-            "参数非法",
+            _validation_message(exc),
             _clean_validation_errors(exc),
             422,
         )
