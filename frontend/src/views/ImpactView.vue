@@ -234,7 +234,12 @@
           <pre class="preview-text mono">{{ preview.text }}</pre>
           <div class="preview-foot">
             <span class="tip">本页为本地复现用模拟数据，无真实 PDF。</span>
-            <el-button type="success" :icon="Check" :loading="backfilling" :disabled="!selectedHit || !canWrite" @click="backfill">
+            <span v-if="backfillHint" class="tip lock-hint">{{ backfillHint }}</span>
+            <el-button
+              type="success" :icon="Check" :loading="backfilling"
+              :disabled="!selectedHit || !canWrite" :title="backfillHint"
+              @click="backfill"
+            >
               用该命中回填依据
             </el-button>
           </div>
@@ -278,6 +283,16 @@ const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
 // 增删改与回填只在「草稿 + 工艺员」开放（后端 impact_items._assert_editable 同样约束）
 const canWrite = computed(() => isEngineer.value && currentEcn.value?.status === 'draft')
 const canSubmit = computed(() => isEngineer.value && currentEcn.value?.status === 'draft')
+// 回填按钮禁用时给出具体原因，避免用户误以为「命中」点不动。
+const backfillHint = computed(() => {
+  if (!selectedHit.value) return '请先选择一条检索命中'
+  if (!isEngineer.value) return '仅工艺员可回填依据'
+  const status = currentEcn.value?.status
+  if (status && status !== 'draft') {
+    return `当前为「${statusLabel(status)}」，影响项已锁定；需撤回提交回到草稿后才能回填`
+  }
+  return ''
+})
 
 // 影响项状态标签色（与会签语义一致：已确认=绿，已驳回=红）
 function itemTagType(status: string): TagType {
@@ -639,4 +654,5 @@ async function backfill(): Promise<void> {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; margin-top: 12px; flex-wrap: wrap;
 }
+.lock-hint { color: var(--color-text-warning, #854F0B); }
 </style>
