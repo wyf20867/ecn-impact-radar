@@ -23,7 +23,7 @@ cd frontend && npm install && npm run dev -- --host 127.0.0.1      # 终端 2：
 浏览器打开 `http://127.0.0.1:5173/login`，五个演示账号一键填充，统一口令见 `backend/seed.py`。
 演示前若库被测试脚本污染：`uv run python docs/build_demo_data.py --reset`（幂等，恢复 23 张干净演示单：`ECN-2026-0001..0004` + `0101..0119`，覆盖五态；另有 5 个内置演示账号）。
 
-> 首次检索拉起 MCP server + Chroma 约 11 秒冷启动，属正常。
+> 首次文档检索会拉起 MCP server + Chroma，约 5 秒；同一后端进程内复用 MCP 会话，后续检索约 0.1 秒。
 
 ## 目录结构（一眼看懂）
 

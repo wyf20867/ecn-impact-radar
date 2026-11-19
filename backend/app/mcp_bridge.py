@@ -24,42 +24,83 @@ from agent.mcp_client import build_connection, list_of, unwrap  # noqa: E402
 from langchain_mcp_adapters.client import MultiServerMCPClient  # noqa: E402
 from langchain_mcp_adapters.tools import load_mcp_tools  # noqa: E402
 
-# 串行化：避免并发请求各自拉起一个 MCP server 子进程
+# 串行化：同一个 MCP session 不支持并发 ainvoke，避免跨请求交错
 _MCP_LOCK = asyncio.Lock()
 # 单次 MCP 调用上限（秒），防止子进程 / Chroma 挂起拖死整个请求
 _MCP_TIMEOUT = 25
 
+# 进程内复用一个 MCP session：每次都新建 MultiServerMCPClient + stdio 子进程
+# 会重复加载 Chroma，实测单次 5~6s；复用后首次建连，后续调用只剩向量查询耗时。
+_CLIENT: MultiServerMCPClient | None = None
+_SESSION_CM: Any = None
+_SESSION: Any = None
+_TOOLS: dict[str, Any] | None = None
+
+
+async def _reset_session() -> None:
+    """异常后丢弃当前会话，下一次调用重新拉起 MCP server。"""
+    global _CLIENT, _SESSION_CM, _SESSION, _TOOLS
+    cm = _SESSION_CM
+    _CLIENT, _SESSION_CM, _SESSION, _TOOLS = None, None, None, None
+    if cm is not None:
+        try:
+            await cm.__aexit__(None, None, None)
+        except Exception:  # noqa: BLE001
+            pass
+
+
+async def _get_doc_tool() -> Any:
+    """懒加载并缓存 doc_search 工具；仍走 MCP 协议，不直调 server 函数。"""
+    global _CLIENT, _SESSION_CM, _SESSION, _TOOLS
+    if _TOOLS is not None:
+        tool = _TOOLS.get("doc_search")
+        if tool is not None:
+            return tool
+        await _reset_session()
+
+    _CLIENT = MultiServerMCPClient(build_connection())
+    _SESSION_CM = _CLIENT.session("ecn_radar")
+    _SESSION = await _SESSION_CM.__aenter__()
+    tools = await load_mcp_tools(_SESSION)
+    _TOOLS = {t.name: t for t in tools}
+    tool = _TOOLS.get("doc_search")
+    if tool is None:
+        await _reset_session()
+        raise RuntimeError("MCP server 未暴露 doc_search 工具")
+    return tool
+
 
 async def _call_doc_search(query: str, part_no: str, top_k: int) -> list[dict[str, Any]]:
-    """一次 MCP 会话：取工具 → 调用 doc_search → 用 unwrap/list_of 归一化命中列表。"""
-    client = MultiServerMCPClient(build_connection())
-    async with client.session("ecn_radar") as session:
-        tools = await load_mcp_tools(session)
-        tool = next((t for t in tools if t.name == "doc_search"), None)
-        if tool is None:
-            raise RuntimeError("MCP server 未暴露 doc_search 工具")
-        raw = await tool.ainvoke(
-            {"query": query, "part_no": part_no, "top_k": top_k}
-        )
-        result = unwrap(raw)
-        return list_of(result, "hits")
+    """复用 MCP 会话调用 doc_search，用 unwrap/list_of 归一化命中列表。"""
+    tool = await _get_doc_tool()
+    raw = await tool.ainvoke(
+        {"query": query, "part_no": part_no, "top_k": top_k}
+    )
+    return list_of(unwrap(raw), "hits")
 
 
 async def search_documents(query: str, part_no: str, top_k: int) -> list[dict[str, Any]]:
     """经 MCP 协议检索工艺文档，返回可回链命中（file_name + page 均非空）。
 
-    异常 / 超时一律向上传播并带可见原因，绝不静默降级、不伪造命中。
+    异常 / 超时一律向上传播并带可见原因，绝不静默降级、不伪造命中；
+    会话异常时重置一次并重试，避免偶发的 stdio 断连直接暴露给用户。
     """
     async with _MCP_LOCK:
-        try:
-            return await asyncio.wait_for(
-                _call_doc_search(query, part_no, top_k), timeout=_MCP_TIMEOUT
-            )
-        except asyncio.TimeoutError as exc:
-            raise RuntimeError(
-                f"MCP doc_search 调用超时（超过 {_MCP_TIMEOUT}s）"
-            ) from exc
-        except Exception as exc:  # noqa: BLE001
-            raise RuntimeError(
-                f"MCP doc_search 调用失败：{type(exc).__name__}: {exc}"
-            ) from exc
+        for attempt in range(2):
+            try:
+                return await asyncio.wait_for(
+                    _call_doc_search(query, part_no, top_k), timeout=_MCP_TIMEOUT
+                )
+            except asyncio.TimeoutError as exc:
+                await _reset_session()
+                raise RuntimeError(
+                    f"MCP doc_search 调用超时（超过 {_MCP_TIMEOUT}s）"
+                ) from exc
+            except Exception as exc:  # noqa: BLE001
+                await _reset_session()
+                if attempt == 0:
+                    continue
+                raise RuntimeError(
+                    f"MCP doc_search 调用失败：{type(exc).__name__}: {exc}"
+                ) from exc
+        raise RuntimeError("MCP doc_search 调用失败：未知原因")
