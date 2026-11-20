@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -38,12 +39,16 @@ def build_connection() -> dict[str, dict[str, Any]]:
     用 venv 解释器的绝对路径而非包管理器命令：包管理器的提示信息可能写到标准输出，
     会破坏 stdio 上的 JSON-RPC 帧。cwd 固定为项目根，保证 server 能找到语料与 Chroma 目录。
     """
+    # 显式传环境：stdio 子进程未必继承宿主进程环境（Docker 里 DB_URL 指向 db:3306，
+    # 若丢失则 mcp_server/config.py 回退到 127.0.0.1:3306 导致检索/写入全部连不上库）。
+    child_env = {k: v for k, v in os.environ.items() if k in ("DB_URL", "TZ", "PYTHONUNBUFFERED")}
     return {
         "ecn_radar": {
             "transport": "stdio",
             "command": str(VENV_PY),
             "args": ["mcp_server/server.py"],
             "cwd": str(ROOT),
+            "env": child_env or None,
         }
     }
 

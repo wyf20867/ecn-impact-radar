@@ -40,7 +40,7 @@ ecn_radar/
 
 docs/
 ├─ *.py                 可运行脚本：演示(e2e)/评估/注入漏检/建演示数据/生成流程图
-├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ pdfs（生成件 + 公开质量案例）/ video（讲解视频+配音）
+├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ pdfs（生成件 + 公开质量案例）/ screenshots（D5/D6 界面验收截图 10 张）/ video（讲解视频+配音）
 ├─ reports/             运行结果：评估 JSON / 运行日志 / 智能体运行记录
 ├─ 项目文档/             D7 逐字稿（讲解资料，单独提交）
 └─ archive/             一次性迁移脚本（已用完，留档）

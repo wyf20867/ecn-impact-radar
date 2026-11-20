@@ -55,7 +55,7 @@ services:
     restart: unless-stopped
     networks: [ecn_net]
 
-  # 一次性初始化：灌入干净演示数据（测试账号 + 23 张演示单），幂等可重跑
+  # 一次性初始化：灌入干净演示数据（测试账号 + 22 张演示单），幂等可重跑
   init:
     build:
       context: .
@@ -67,9 +67,12 @@ services:
     environment:
       DB_URL: mysql+pymysql://root:${DB_PASSWORD:?请设置 DB_PASSWORD}@db:3306/ecn_radar?charset=utf8mb4
       TZ: Asia/Shanghai
-    # 先灌基础演示账号，再用 --reset 重建干净演示库；--reset 幂等，重复执行无副作用
+    # 与 backend 共享 Chroma 卷：文档向量必须在启动时灌入，否则 RAG/预核对零依据
+    volumes:
+      - chroma_data:/app/data/chroma
+    # ① 灌演示账号 ② 重建干净演示库(--reset 幂等) ③ 把工艺文档入库 Chroma（RAG 依据来源）
     command: >
-      sh -c "python backend/seed.py && python docs/build_demo_data.py --reset"
+      sh -c "python backend/seed.py && python docs/build_demo_data.py --reset && python mcp_server/ingest.py"
     restart: "no"
     networks: [ecn_net]
 
