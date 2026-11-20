@@ -105,8 +105,11 @@ def _finalize(
         [],
     )
     ok = (not errors) and all(r.ok for r in results.values())
+    # 运行记录独立核对：任一已登记的工具返回非 0 即为失败，避免只凭智能体自报成功
+    runlog_ok = all(bool(rec.get("ok", True)) for rec in logger.records)
     return {
-        "ok": ok,
+        "ok": ok and runlog_ok,
+        "runlog_ok": runlog_ok,
         "gated": gated,
         "ecn_no": ctx.ecn_no,
         "ecn_id": ctx.ecn_id,

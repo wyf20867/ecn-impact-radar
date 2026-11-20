@@ -72,7 +72,7 @@ export const api = {
       '/impact-items/bom-rows', { params: { part_no } },
     ),
   docCandidates: () =>
-    request<{ items: { file_name: string; page: string }[] }>('/docs/candidates'),
+    request<{ items: { file_name: string; page: string; title?: string }[] }>('/docs/candidates'),
   createItem: (body: ImpactItemCreatePayload) =>
     request<ImpactItem>('/impact-items', { method: 'POST', body }),
   updateItem: (id: number, body: ImpactItemUpdatePayload) =>

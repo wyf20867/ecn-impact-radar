@@ -2,9 +2,10 @@
 """D5 文档检索：经 MCP 协议调用 doc_search（真实 RAG），并提供依据原文预览。"""
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import quote, urlencode
 
 from fastapi import APIRouter, Query
 from fastapi.responses import FileResponse
@@ -34,6 +35,29 @@ def _pdf_path(file_name: str) -> Path | None:
             return path
     return None
 
+
+TITLE_PREFIXES: dict[str, str] = {
+    "WI-": "作业指导书",
+    "PC-": "工序卡",
+    "GL-": "检具清单",
+    "CN-": "工艺更改说明",
+    "SOP-": "通用装配 SOP",
+    "QC-": "来料检验规范",
+    "PFMEA-": "PFMEA 过程失效模式分析",
+}
+
+
+def _doc_title(file_name: str, part_no: str = "", doc_version: str = "") -> str:
+    """给内部文件标识配一个用户看得懂的中文标题。"""
+    doc = next((d for d in docs_data.DOCUMENTS if d["file_name"] == file_name), None)
+    if doc is not None and str(doc.get("title_zh") or "").strip():
+        return str(doc["title_zh"])
+    for prefix, label in TITLE_PREFIXES.items():
+        if file_name.startswith(prefix):
+            suffix = " · ".join(x for x in (part_no, f"版本 {doc_version}" if doc_version else "") if x)
+            return f"{label} · {suffix}" if suffix else label
+    return file_name
+
 from mcp_server.corpus import docs_data  # noqa: E402
 
 router = APIRouter(tags=["文档检索"])
@@ -48,9 +72,19 @@ def _preview_url(file_name: str, page: str) -> str:
 def doc_candidates(db: DbSession, current_user: CurrentUser) -> dict:
     """列出 doc_index 已登记的依据（file_name + page_no），供新增/编辑影响项模糊选择；只读。"""
     rows = db.execute(
-        select(DocIndex.file_name, DocIndex.page_no).distinct().order_by(DocIndex.file_name)
+        select(
+            DocIndex.file_name, DocIndex.page_no, DocIndex.part_no, DocIndex.doc_version
+        ).distinct().order_by(DocIndex.file_name)
     ).all()
-    items = [{"file_name": r[0], "page": r[1]} for r in rows if r[0]]
+    items = [
+        {
+            "file_name": r[0],
+            "page": r[1],
+            "title": _doc_title(str(r[0]), str(r[2] or ""), str(r[3] or "")),
+        }
+        for r in rows
+        if r[0]
+    ]
     return ok({"items": items})
 
 
@@ -82,6 +116,11 @@ async def search_docs(
             continue
         items.append(
             {
+                "title": _doc_title(
+                    file_name,
+                    str(hit.get("part_no") or ""),
+                    str(hit.get("doc_version") or ""),
+                ),
                 "file_name": file_name,
                 "page": page,
                 "excerpt": str(hit.get("excerpt", "")),
@@ -115,11 +154,11 @@ def get_pdf(file_name: str, current_user: CurrentUser) -> FileResponse:
     path = _pdf_path(name)
     if path is None:
         raise BizError(Code.NOT_FOUND, "未找到该 PDF 文件", 404)
+    # 中文文件名不能放进 latin-1 的 filename 参数，统一用 RFC 5987 filename*
     return FileResponse(
         path,
         media_type="application/pdf",
-        filename=name,
-        headers={"Content-Disposition": f'inline; filename="{name}"'},
+        headers={"Content-Disposition": f"inline; filename*=UTF-8''{quote(name)}"},
     )
 
 
@@ -155,8 +194,20 @@ def preview_doc(
     if row is None:
         raise BizError(Code.NOT_FOUND, "该依据出处未在 doc_index 登记", 404)
 
+    # 生成 PDF：物理页 = 语料页序；真实公开 PDF：页码标签即物理页（P1/P2/P5...）
+    pdf_page: int | None = None
+    if file_name.startswith("REAL-"):
+        hit_num = re.search(r"\d+", str(page))
+        pdf_page = int(hit_num.group(0)) if hit_num else None
+    else:
+        for idx, (pg, _) in enumerate(doc["pages"], start=1):
+            if pg == page:
+                pdf_page = idx
+                break
+
     return ok(
         {
+            "title": _doc_title(file_name, str(doc.get("part_no") or ""), str(doc.get("doc_version") or "")),
             "file_name": file_name,
             "page": page,
             "doc_type": doc["doc_type"],
@@ -166,6 +217,9 @@ def preview_doc(
             "chunk_id": row.chunk_id or "",
             "simulated": True,
             "pdf_url": f"/docs/pdf/{file_name}" if _pdf_path(file_name) is not None else None,
+            "pdf_page": pdf_page,
+            "pdf_kind": "真实公开案例" if file_name.startswith("REAL-") else "模拟语料生成",
+            "pdf_source_url": str(doc.get("source_url") or "") or None,
             "note": "本地复现 PDF 由固定模拟语料生成，非甲方真实工艺文件；原文不落盘",
             "source": "doc_index + corpus + generated pdf",
         }

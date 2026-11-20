@@ -15,6 +15,34 @@ from typing import Any
 
 from base import DEFAULT_RUNLOG_PATH, AgentRunLog
 
+# 运行记录会落地为 JSONL 交付样例，凭据类键一律掩码后再写。
+# 签字人 / 操作人 / 意见等业务留痕字段不在掩码范围内：它们是「签字人真实性可核对」
+# 的验收证据，必须原样保留；只有凭据类值才属于不应落盘的敏感信息。
+SENSITIVE_KEYS: frozenset[str] = frozenset(
+    {
+        "password",
+        "password_hash",
+        "token",
+        "access_token",
+        "authorization",
+        "secret",
+        "api_key",
+    }
+)
+MASK = "***"
+
+
+def redact(value: Any) -> Any:
+    """递归脱敏：命中敏感键的标量值替换为掩码，结构保持不变以便人工核对。"""
+    if isinstance(value, dict):
+        return {
+            k: (MASK if k in SENSITIVE_KEYS and not isinstance(v, (dict, list)) else redact(v))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [redact(v) for v in value]
+    return value
+
 
 class RunLogger:
     """收集 AgentRunLog、追加写 JSONL、并提供工具调用清单供统计。"""
@@ -30,11 +58,15 @@ class RunLogger:
         self._seq: int = 0
 
     def log(self, record: AgentRunLog) -> dict[str, Any]:
-        """补上序号与时间戳、追加到内存；开关打开时再追加写一行 JSONL。"""
+        """补上序号与时间戳、追加到内存；开关打开时再追加写一行 JSONL。
+
+        落盘与内存使用同一份脱敏后的 entry，保证运行记录输出与交付样例一致，
+        不会出现「屏显一套、落盘一套」的偏差。
+        """
         self._seq += 1
         record.seq = self._seq
         record.ts = datetime.now().isoformat(timespec="seconds")
-        entry = record.to_dict()
+        entry = redact(record.to_dict())
         self.records.append(entry)
         if self.enabled:
             self.path.parent.mkdir(parents=True, exist_ok=True)

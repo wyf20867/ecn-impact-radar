@@ -121,6 +121,7 @@ async def run(ctx: RunContext, a4: AgentResult) -> AgentResult:
             tool_names=["signoff_submit"] * len(
                 [c for c in tool_calls if c["tool"] == "signoff_submit"]
             ),
+            tool_outcomes=[{"tool": c["tool"], "code": c.get("code")} for c in tool_calls],
         )
         return AgentResult(
             agent_id="A5",
@@ -228,6 +229,7 @@ async def run(ctx: RunContext, a4: AgentResult) -> AgentResult:
         failure_handling="缺质量签/假签/管理员代签一律拒绝；未齐签停 pending；未显式发布停 logged",
         llm_mode="not_used",
         tool_names=[c["tool"] for c in tool_calls],
+        tool_outcomes=[{"tool": c["tool"], "code": c.get("code")} for c in tool_calls],
     )
     return AgentResult(
         agent_id="A5",
@@ -302,6 +304,7 @@ async def run_reject(
         failure_handling="历史 rejected 行与台账行全部保留，不覆盖不删除",
         llm_mode="not_used",
         tool_names=["signoff_submit"],
+        tool_outcomes=[{"tool": "signoff_submit", "code": res.get("code")}],
     )
     return AgentResult(
         agent_id="A5-reject",

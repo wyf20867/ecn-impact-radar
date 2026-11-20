@@ -8,10 +8,11 @@ from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
-from app.constants import Code, Role
+from app.constants import Code
 from app.database import get_db
 from app.errors import BizError
 from app.models import SysUser
+from app.rules import assert_write_role
 from app.security import decode_access_token
 
 # auto_error=False：无 token 时由我们主动抛 1001 未登录（401），便于统一错误码。
@@ -51,9 +52,9 @@ def require_engineer(current_user: CurrentUser) -> SysUser:
 
     用在 ECN 增删改、影响项增删改、submit / publish、POST /change-logs 等写动作上；
     会签动作（POST /signoffs）不经过此依赖，由各角色签自己那一栏。
+    角色判定统一调用 rules.assert_write_role，与智能体写路径共用同一份口径。
     """
-    if current_user.role != Role.ENGINEER.value:
-        raise BizError(Code.NO_PERMISSION, "仅工艺员可执行写操作，其余角色只读 / 会签", 403)
+    assert_write_role(current_user.role)
     return current_user
 
 

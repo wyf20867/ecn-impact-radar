@@ -50,6 +50,7 @@ from app.rules import (  # noqa: E402
     assert_quality_sign_for_logged,
     assert_submit_rules,
     assert_transition,
+    assert_write_role,
     has_evidence,
     latest_effective_signoff,
 )
@@ -110,6 +111,8 @@ class AgentRunLog:
 
     6 段＝任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理。
     ``tool_names`` 额外记录本次真实调用的 MCP 工具名，供 selftest 统计工具覆盖面。
+    ``tool_outcomes`` 以结构化形式记录逐次工具调用的真实返回码，避免只留自然语言
+    描述而把失败写成成功；``ok`` 由返回码推导，供记录层独立核对。
     """
 
     agent_id: str
@@ -121,8 +124,14 @@ class AgentRunLog:
     failure_handling: str = ""
     llm_mode: str = "not_used"
     tool_names: list[str] = field(default_factory=list)
+    tool_outcomes: list[dict[str, Any]] = field(default_factory=list)
     seq: int = 0
     ts: str = ""
+
+    @property
+    def ok(self) -> bool:
+        """结构化成功判定：所有已登记的工具调用返回码均为 0 才算成功。"""
+        return all(c.get("code") == 0 for c in self.tool_outcomes)
 
     def to_dict(self) -> dict[str, Any]:
         """转成可写 JSONL 的字典；6 段用中文键，便于人工核对交付证据。"""
@@ -138,6 +147,8 @@ class AgentRunLog:
             "写操作": self.writes,
             "失败处理": self.failure_handling,
             "tool_names": self.tool_names,
+            "tool_outcomes": self.tool_outcomes,
+            "ok": self.ok,
         }
 
 

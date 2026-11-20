@@ -138,6 +138,7 @@ export interface ChangeLogCreatePayload {
 
 // /docs/search（D5 由另一线补强）与 /docs/preview 的返回；本地为复现用模拟语料。
 export interface DocHit {
+  title: string
   file_name: string
   // 后端 /docs/search 的 page 为字符串页码（如 "12"），契约中也可能以数字出现
   page: number | string
@@ -159,6 +160,7 @@ export interface DocSearchData {
   placeholder?: string
 }
 export interface DocPreviewData {
+  title: string
   file_name: string
   page: number | string
   doc_type: string | null
@@ -168,6 +170,9 @@ export interface DocPreviewData {
   chunk_id: string | null
   simulated: boolean
   pdf_url: string | null
+  pdf_page: number | null
+  pdf_kind: string
+  pdf_source_url: string | null
 }
 
 // 统一返回外壳与列表分页外壳

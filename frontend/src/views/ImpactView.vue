@@ -115,16 +115,32 @@
     <el-dialog v-model="dialogVisible" :title="editingId === null ? '新增影响项' : '编辑影响项'" width="560px">
       <el-form ref="formRef" :model="formData" :rules="formRules" label-position="top">
         <el-form-item label="对象类型" prop="object_type">
-          <el-select v-model="formData.object_type" placeholder="选择对象类型" style="width: 100%">
+          <el-select v-model="formData.object_type" placeholder="选择对象类型" style="width: 100%" @change="onObjectTypeChange">
             <el-option v-for="o in OBJECT_TYPE_OPTIONS" :key="o.value" :label="o.label" :value="o.value" />
           </el-select>
+          <div class="type-guide">{{ typeGuide.hint }}</div>
         </el-form-item>
         <el-form-item label="影响对象" prop="object_ref">
-          <el-autocomplete v-model="formData.object_ref" :fetch-suggestions="queryBomObjects" placeholder="零件号 / 工序号 / 文件名，如 B1-CAL-4821-02（可模糊查找，自动带出 BOM 行号）" clearable style="width: 100%" @input="locateBomRows" @select="onBomObjectSelect" />
+          <el-select
+            v-model="formData.object_ref" filterable allow-create default-first-option
+            :placeholder="typeGuide.ref" style="width: 100%" @change="onObjectRefChange"
+          >
+            <el-option v-for="o in objectCandidates" :key="o.ref" :label="o.value" :value="o.ref">
+              <span>{{ o.value }}</span>
+              <span v-if="o.value !== o.ref" class="obj-ref">（{{ o.ref }}）</span>
+            </el-option>
+          </el-select>
+          <div class="field-hint">
+            点开下拉即可选候选，也可输入关键字筛选或直接手输。
+            <template v-if="formData.object_type === 'BOM_NODE'">
+              BOM 节点候选来自只读 PLM 快照<span v-if="!objectCandidates.length">；当前未加载到候选，可直接输入零件号</span>。
+            </template>
+            <template v-else>候选来自已登记的依据文件。</template>
+          </div>
         </el-form-item>
         <div class="grid grid-2 form-row">
           <el-form-item label="依据文件" prop="evidence_file">
-            <el-autocomplete v-model="formData.evidence_file" :fetch-suggestions="queryDocFiles" placeholder="如 WI-B1-CAL-4821-A.pdf（仅可选已登记文件）" clearable style="width: 100%" @select="onDocFileSelect" />
+            <el-autocomplete v-model="formData.evidence_file" :fetch-suggestions="queryDocFiles" :placeholder="typeGuide.evidence" clearable style="width: 100%" @select="onDocFileSelect" />
           </el-form-item>
           <el-form-item label="依据页码" prop="evidence_page">
             <el-input v-model="formData.evidence_page" placeholder="选依据文件后自动带出，可改" />
@@ -132,15 +148,25 @@
         </div>
         <div class="grid grid-2 form-row">
           <el-form-item label="BOM 行号（补充定位）" prop="evidence_bom_row">
-            <el-select v-model="formData.evidence_bom_row" placeholder="按影响对象自动定位，可手填" clearable filterable allow-create style="width: 100%" :disabled="bomRowOptions.length === 0">
+            <el-select
+              v-model="formData.evidence_bom_row" placeholder="可手填，如 BOM_ROW_19" clearable
+              filterable allow-create style="width: 100%"
+              :disabled="formData.object_type !== 'BOM_NODE'"
+            >
               <el-option v-for="r in bomRowOptions" :key="r.value" :label="r.label" :value="r.value" />
             </el-select>
+            <div class="field-hint">
+              {{ formData.object_type === 'BOM_NODE'
+                ? '只读 PLM 快照的行号，选 BOM 对象后自动带出；它不是依据，文件名+页码才是。'
+                : '仅 BOM 节点适用；当前对象类型不需要 BOM 行号。' }}
+            </div>
           </el-form-item>
           <el-form-item label="来源">
             <el-select v-model="formData.source" style="width: 100%">
-              <el-option label="人工录入" value="manual" />
-              <el-option label="智能体生成" value="agent" />
+              <el-option label="人工添加" value="manual" />
+              <el-option label="智能体建议" value="agent" />
             </el-select>
+            <div class="field-hint">只记录最初由谁提出：智能体建议＝BOM/RAG 召回，人工添加＝手动录入；两者都必须人工确认后才进待签清单。</div>
           </el-form-item>
         </div>
       </el-form>
@@ -188,8 +214,11 @@
 
         <div class="card hit-card" v-if="hits.length">
           <el-table :data="hits" size="small" highlight-current-row @row-click="onHitClick">
-            <el-table-column prop="file_name" label="文件名" min-width="170" show-overflow-tooltip>
-              <template #default="{ row }"><span class="mono">{{ row.file_name }}</span></template>
+            <el-table-column label="依据标题" min-width="230" show-overflow-tooltip>
+              <template #default="{ row }">
+                <div class="hit-title">{{ row.title || row.file_name }}</div>
+                <div class="hit-file mono">{{ row.file_name }}</div>
+              </template>
             </el-table-column>
             <el-table-column prop="page" label="页码" width="76" />
             <el-table-column prop="doc_version" label="版本" width="84" />
@@ -234,7 +263,7 @@
           <pre class="preview-text mono">{{ preview.text }}</pre>
           <div class="preview-foot">
             <el-button v-if="preview.pdf_url" type="primary" plain :loading="pdfLoading" @click="togglePdf">
-              {{ pdfOpen ? '收起 PDF' : '查看 PDF' }}
+              查看 PDF
             </el-button>
             <span v-if="backfillHint" class="tip lock-hint">{{ backfillHint }}</span>
             <el-button
@@ -245,13 +274,27 @@
               用该命中回填依据
             </el-button>
           </div>
-          <iframe
-            v-if="pdfOpen && pdfUrl" :src="pdfUrl"
-            class="pdf-frame" title="依据原文 PDF"
-          />
         </div>
       </template>
     </el-drawer>
+
+    <el-dialog
+      v-model="pdfOpen" title="依据原文 PDF" width="72%" top="3vh"
+      class="pdf-dialog" :close-on-click-modal="false" destroy-on-close @closed="clearPdf"
+    >
+      <div v-if="preview" class="pdf-dialog-meta">
+        <span>{{ preview.title }} · {{ preview.page }}</span>
+        <span v-if="preview.pdf_page">定位第 {{ preview.pdf_page }} 页</span>
+        <el-tag size="small" :type="preview.pdf_kind === '真实公开案例' ? 'success' : 'info'">
+          {{ preview.pdf_kind }}
+        </el-tag>
+        <a
+          v-if="preview.pdf_source_url" :href="preview.pdf_source_url"
+          target="_blank" rel="noopener" class="pdf-source-link"
+        >查看来源</a>
+      </div>
+      <iframe v-if="pdfUrl" :src="pdfUrl" class="pdf-frame" title="依据原文 PDF" />
+    </el-dialog>
   </div>
 </template>
 
@@ -345,23 +388,30 @@ function onEcnChange(): void {
   void fetchItems()
 }
 // ---- 表单辅助候选：已登记依据文件（含页码）、BOM 只读快照行号 ----
-interface DocCandidate { value: string; page: string }
+interface DocCandidate { value: string; file: string; page: string }
+interface ObjectCandidate { value: string; ref: string; rows?: number[] }
 const docFileCandidates = ref<DocCandidate[]>([])
 async function loadDocCandidates(): Promise<void> {
   try {
     const data = await api.docCandidates()
-    docFileCandidates.value = data.items.map((i) => ({ value: i.file_name, page: i.page }))
+    docFileCandidates.value = data.items.map((i) => ({
+      value: i.title || i.file_name, file: i.file_name, page: i.page,
+    }))
   } catch {
     // 候选加载失败不阻断手填
   }
 }
 function queryDocFiles(q: string, cb: (items: DocCandidate[]) => void): void {
   const kw = q.trim().toLowerCase()
-  cb(kw ? docFileCandidates.value.filter((i) => i.value.toLowerCase().includes(kw)) : docFileCandidates.value)
+  cb(kw ? docFileCandidates.value.filter((i) =>
+    i.value.toLowerCase().includes(kw) || i.file.toLowerCase().includes(kw)
+  ) : docFileCandidates.value)
 }
 function onDocFileSelect(item: DocCandidate): void {
-  // 选文件后自动带出该文件的页码（仅作默认值，可改）
-  if (item?.page) formData.evidence_page = item.page
+  // 列表显示中文标题，但落库仍写 file_name；同时带出默认页码（可改）
+  if (!item) return
+  formData.evidence_file = item.file
+  if (item.page) formData.evidence_page = item.page
 }
 
 const bomRowOptions = ref<{ value: string; label: string }[]>([])
@@ -387,13 +437,39 @@ async function locateBomRows(partNo: string): Promise<void> {
     bomRowOptions.value = []
   }
 }
-function queryBomObjects(q: string, cb: (items: { value: string }[]) => void): void {
-  const kw = q.trim().toLowerCase()
-  cb(kw ? bomObjectPool.value.filter((o) => o.value.toLowerCase().includes(kw)) : bomObjectPool.value)
+// 影响对象候选：BOM 节点取自只读快照，文档类取自已登记依据文件。
+// 下拉显示中文标题 + 对象号，但落库只写对象号（ref）。
+const objectPrefixByType: Record<string, string[]> = {
+  WORK_INSTRUCTION: ['WI-', 'SOP-'],
+  PROCESS_CARD: ['PC-'],
+  GAUGE_LIST: ['GL-'],
 }
-function onBomObjectSelect(item: { value: string; rows?: number[] }): void {
-  if (item?.rows?.length) {
-    formData.evidence_bom_row = item.rows.map((n) => `BOM_ROW_${n}`).join(',')
+function objectCandidatePool(): ObjectCandidate[] {
+  if (formData.object_type === 'BOM_NODE') {
+    return bomObjectPool.value.map((o) => ({ value: o.value, ref: o.value, rows: o.rows }))
+  }
+  const prefixes = objectPrefixByType[formData.object_type] ?? []
+  const seen = new Set<string>()
+  return docFileCandidates.value
+    .filter((c) => prefixes.some((p) => c.file.toUpperCase().startsWith(p)))
+    .map((c) => {
+      const ref = c.file.replace(/\.pdf$/i, '')
+      return { value: `${c.value}（${ref}）`, ref }
+    })
+    .filter((c) => {
+      if (seen.has(c.ref)) return false
+      seen.add(c.ref)
+      return true
+    })
+}
+// computed 让弹窗预载 BOM 快照后候选立即刷新；el-select filterable 自带关键字筛选，无需手动过滤。
+const objectCandidates = computed<ObjectCandidate[]>(() => objectCandidatePool())
+function onObjectRefChange(value: string): void {
+  if (!value || formData.object_type !== 'BOM_NODE') return
+  // 选中 BOM 对象后自动带出对应行号；手输的自定义值不在候选里则保留原有行号
+  const hit = objectCandidates.value.find((o) => o.ref === value)
+  if (hit?.rows?.length) {
+    formData.evidence_bom_row = hit.rows.map((n) => `BOM_ROW_${n}`).join(',')
   }
 }
 
@@ -418,6 +494,37 @@ const formRules: FormRules = {
   evidence_file: [{ required: true, message: '请输入依据文件', trigger: 'blur' }],
   evidence_page: [{ required: true, message: '请输入依据页码', trigger: 'blur' }],
 }
+const OBJECT_TYPE_GUIDE: Record<string, { hint: string; ref: string; evidence: string }> = {
+  BOM_NODE: {
+    hint: '填被变更影响的零件号或子件号，如 B1-CAL-4821-01。整份清单至少 1 条；依据可选作业指导书或工艺更改说明，BOM 行号只作补充定位。',
+    ref: '如 B1-CAL-4821-01（子件号）',
+    evidence: '如 作业指导书 / 工艺更改说明',
+  },
+  WORK_INSTRUCTION: {
+    hint: '填作业指导书编号或换版对象，如 WI-B1-CAL-4821-A。整份清单至少 1 条；依据文件必须是对应 WI/SOP，页码必填。',
+    ref: '如 WI-B1-CAL-4821-A',
+    evidence: '如 作业指导书 · B1-CAL-4821',
+  },
+  PROCESS_CARD: {
+    hint: '填受影响的工序或工序卡，如 OP20 / PC-B1-CAL-4821-A。可选，但变更压装顺序、扭矩时必须补。',
+    ref: '如 OP20 / PC-B1-CAL-4821-A',
+    evidence: '如 工序卡 · B1-CAL-4821',
+  },
+  GAUGE_LIST: {
+    hint: '填受影响的检具编号或清单，如 G-205 / GL-B1-CAL-4821-A。可选，但扭矩、气密、尺寸检具变更时必须补。',
+    ref: '如 G-205 / GL-B1-CAL-4821-A',
+    evidence: '如 检具清单 · B1-CAL-4821',
+  },
+}
+const typeGuide = computed(() => OBJECT_TYPE_GUIDE[formData.object_type] ?? {
+  hint: '请选择对象类型后查看填写说明。', ref: '选择对象类型后填写', evidence: '选择已登记的依据文件',
+})
+function onObjectTypeChange(): void {
+  // 类型变了，原对象号与 BOM 行号不再适用，避免误挂
+  formData.object_ref = ''
+  formData.evidence_bom_row = ''
+}
+
 function resetForm(): void {
   formData.object_type = 'BOM_NODE'
   formData.object_ref = ''
@@ -432,6 +539,8 @@ function openCreate(): void {
   if (!currentEcn.value) return
   editingId.value = null
   resetForm()
+  // 预载当前零件的只读 BOM 对象，打开弹窗即可选，不必先手输关键字
+  void locateBomRows(currentEcn.value.part_no ?? '')
   dialogVisible.value = true
 }
 function openEdit(row: ImpactItem): void {
@@ -544,7 +653,7 @@ const selectedHit = ref<DocHit | null>(null)
 const backfilling = ref(false)
 
 function clearPdf(): void {
-  if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value)
+  if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value.split('#')[0])
   pdfUrl.value = null
   pdfOpen.value = false
   pdfLoading.value = false
@@ -618,16 +727,22 @@ async function onPreview(hit: DocHit): Promise<void> {
   }
 }
 async function togglePdf(): Promise<void> {
-  const file = preview.value?.pdf_url
-  if (!file) return
-  if (pdfOpen.value || pdfUrl.value) {
-    clearPdf()
+  if (pdfOpen.value) {
+    pdfOpen.value = false
     return
   }
+  if (pdfUrl.value) {
+    pdfOpen.value = true
+    return
+  }
+  const file = preview.value?.pdf_url
+  if (!file) return
   pdfLoading.value = true
   try {
     const blob = await api.fetchPdfBlob(decodeURIComponent(file.split('/').pop() ?? ''))
-    pdfUrl.value = URL.createObjectURL(blob)
+    const page = preview.value?.pdf_page
+    // blob URL 支持 #page=N，浏览器 PDF 查看器会直接定位到命中页
+    pdfUrl.value = URL.createObjectURL(blob) + (page ? `#page=${page}` : '')
     pdfOpen.value = true
   } catch {
     ElMessage.error('PDF 打开失败，请稍后重试')
@@ -693,9 +808,24 @@ async function backfill(): Promise<void> {
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; margin-top: 12px; flex-wrap: wrap;
 }
+.type-guide {
+  margin-top: 8px; padding: 10px 12px; border-radius: 8px;
+  background: var(--color-background-secondary, #F5F7FA);
+  font-size: 12px; line-height: 1.6; color: var(--text-2);
+}
+.field-hint { margin-top: 6px; font-size: 11px; line-height: 1.5; color: var(--text-3, #888780); }
+.obj-ref { margin-left: 6px; font-size: 12px; color: var(--text-3, #888780); }
+.hit-title { font-size: 13px; color: var(--text-1); }
+.hit-file { font-size: 11px; color: var(--text-3); margin-top: 2px; }
 .lock-hint { color: var(--color-text-warning, #854F0B); }
+:deep(.pdf-dialog .el-dialog__body) { padding: 12px 18px 18px; }
+.pdf-dialog-meta {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 10px; font-size: 13px; color: var(--text-2); flex-wrap: wrap;
+}
+.pdf-source-link { color: var(--color-text-info, #185FA5); font-size: 12px; }
 .pdf-frame {
-  width: 100%; height: 520px; margin-top: 14px;
+  width: 100%; height: 80vh; margin-top: 2px;
   border: 1px solid var(--line); border-radius: 8px; background: #fff;
 }
 </style>

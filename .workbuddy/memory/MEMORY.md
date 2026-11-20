@@ -20,6 +20,7 @@
 - 启动：后端 `./.venv/Scripts/python.exe -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000`（`uv run uvicorn` 曾报 127，改用 venv python）；前端 `npm run dev -- --host 127.0.0.1 --port 5173`。
 - Harness 六落点：`AGENTS.md`+规范、子代理分工表、本目录记忆、`.workbuddy/settings.json`+`hooks/guard_ecn_redline.py`、`skills/ecn-impact-audit/SKILL.md`、技能状态标注。
 - **不要再自作主张生成过程文档/复查报告，新增 md 先问用户**；关键实测数字已内联 README。
+- **Git push 必须先问用户并得到明确同意**：2026-11-19 用户明确指出未授权推送不可接受；提交可以本地做，但推送前必须确认。
 
 ## 关键不变量（按阶段压缩）
 
@@ -28,7 +29,7 @@
 - **模型（D4）**：Ollama `qwen3.5:2b` + `ChatOllama`（`reasoning=False`、`num_predict=128`、超时 90s）；模型只抽取与解释，校验/状态/安全件/确认闸门/签字人全由 `backend/app/rules.py` 等确定性规则决定，关键字段规则优先。安全件质量签是进入 `logged` 的**必要条件不是排他条件**，工具层不得因 safety_flag 拒绝其他角色会签，硬校验在 `assert_quality_sign_for_logged`。人工确认闸门在提交会签前，默认拒绝；发布仅显式 publish + 真人触发。
 - **前后端链路（D5/D6）**：5 路由 `/login /ecn /impact /signoff /changelog`（后加 `/users`，ADMIN 专属）。`/docs/search` 经 MCP 协议调 `doc_search`，失败 503 不降级不伪造；`/docs/preview` 按 file+page 查原文，人工回填 `PUT /impact-items/{id}`。字段非空≠依据可回链，演示文件名须与 `mcp_server/corpus/docs_data.py` 一致。提交会签与人工发布均二次确认。vite dev proxy 每条前缀必须 `bypass`（Accept 含 text/html → `/index.html`），否则 `/ecn` 页面导航被代理劫持成裸 JSON。**2026-11-17 补 `/audit` 前缀**：用户管理页调 `/audit/history`，漏配时 SPA 兜底回 HTML 200，前端解析失败弹「请求失败（HTTP 200）」。
 - **角色（D6b/D7e）**：业务数据跨角色共享是对的，差异在权责（写 ECN / 签 / 发布 / 管账号）；ADMIN 登录落 `/users`、会签角色落 `/signoff`、默认 `/ecn`；导航按角色显隐。sys_user 未加启用位。发布后质量 / 采购 / 车间各有一次跟进留痕（复用 change_log，动作按角色固定：质量换版确认 / 采购供应商通知 / 车间换版完成），否则除会签外无事可做。
-- **演示库（D7）**：规整 23 张单（0001..0004 + 0101..0119，五态）+ 5 内置演示账号（当前库另有用户自建账号）；测试残留已迁 `ecn_radar_testarchive`（备份 `D:/_ECN演示库清理备份_20261116/db_dump/`）。**演示/验收前必跑 `uv run python docs/build_demo_data.py --reset`**。依据原文现有可打开 PDF：`docs/assets/pdfs/` 为固定语料生成件，`real/` 为 3 份公开汽车质量案例（NHTSA ODI / GPO Federal Register / Orbital ATK 根因报告，URL 写在 `docs_data.py` 的 `source_url`）；`mcp_server/ingest.py` 幂等入库。讲解视频与 D7 逐字稿已在提交 `3701f7a` 中按用户要求从版本库移除（历史提交 `d86b341` 可追回），不再作为交付物；根目录只留 AGENTS/README/requirements/db_schema/api_spec，另加 `LICENSE`（MIT）。
+- **演示库（D7）**：规整 23 张单（0001..0004 + 0101..0119，五态）+ 5 内置演示账号（当前库另有用户自建账号）；测试残留已迁 `ecn_radar_testarchive`（备份 `D:/_ECN演示库清理备份_20261116/db_dump/`）。**演示/验收前必跑 `uv run python docs/build_demo_data.py --reset`**。依据原文现有可打开 PDF：`docs/assets/pdfs/` 为固定语料生成件，`real/` 为 12 份公开真实案例（NHTSA / GPO / 中国政府网 / 市场监管总局 / 国家能源局，含召回条例与实施办法、三包规定、汽车召回用户指南、OTA 指南与附件、电动汽车安全指南等；URL 写在 `docs_data.py` 的 `source_url`）；`mcp_server/ingest.py` 幂等入库。讲解视频与 D7 逐字稿属于交付物（飞书《06-学生项目验收标准》2.1 第 5 条要求单独提交）。**2026-11-20 更正**：此前记忆写「按用户要求移除、不再作为交付物」是错误记录——用户并未要求删除；文件于 11-19 提交 `3701f7a` 被删，已从 `88bcebe` 恢复到工作区（`docs/assets/video/` 含 ecn_radar_explainer.mp4 18MB + 6 段 mp3 + build_video.py；`docs/项目文档/13-D7-逐字稿.md`）。曾误判断言 `docs/项目文档/` 的 17 份 D1–D7 编号文档（00–16）是交付物并从 `72391a5^` 全部恢复、还新建了 `00-交付物总览.md`；**经用户指正，这 16 份编号文档与总览并非飞书链接 2.1 明列交付物，属污染目录，已于 11-20 全部删除撤销**。`docs/项目文档/` 只保留链接明确要求的 `13-D7-逐字稿.md`。教训：不得依据"历史上有过"就自行判断为交付物并恢复，交付物范围只认链接/requirements 明文。根目录只留 AGENTS/README/requirements/db_schema/api_spec，另加 `LICENSE`（MIT）。恢复的逐字稿/视频仍未提交，待用户拍板（推送前须再次确认）。
 - **视觉（D7b）**：`frontend/src/theme.css` 是设计系统 v2 唯一源；卡片 10px 圆角双段柔阴影，表格只留横向分割线，标签浅底同色字无描边 6px 圆角；基元 `.kv/.meta-grid/.role-tile/.empty-state/.row-actions/.panel`；窄屏用 `useCompact.ts` 隐藏次要列。顶栏「服务正常」，登录页「账号登录/登录」。用户管理页＝同卡「用户管理 / 操作日志」两页签，日志仍写「仅在当前浏览器留痕」。
 - **用户 ID / 列表顺序（D7c，2026-11-17，用户多次纠正后定稿）**：界面「ID」是**表格行号**（`el-table-column type="index"` + `indexMethod` 分页序号），固定在左边、永远 1..n；**按角色（类型）分组排序时动人不动 ID**。内部 `sys_user.id` 不展示，仅用于编辑/删除请求，且不可改；`_next_user_id()` 显式分配 `max(id)+1`（register/create_user/seed 一致），IntegrityError→409；编辑弹窗不放 ID，PUT 无 id 字段。备份 `D:/_ECN用户ID重排备份/sys_user_before_reid.sql`。库表 AUTO_INCREMENT 仍 10112 被护栏挡住未 ALTER；显式分配下不影响使用，若要压回需人工确认。
 
@@ -38,4 +39,4 @@ HTTP 冒烟 69/69；护栏 9/9；规则 3/3；MCP 17/17、client 5/5；D4 含模
 
 ## 交付物
 
-源码仓库 + harness + LICENSE + git 日志 + 5 张智能体流程图；逐字稿与讲解视频已按用户提交移出版本库；D1–D7 全部交付完毕。
+源码仓库 + harness + LICENSE + git 日志 + 5 张智能体流程图 + D7 逐字稿与讲解视频（2026-11-20 已从 `88bcebe` 恢复到工作区，待提交）；D1–D7 全部交付完毕。

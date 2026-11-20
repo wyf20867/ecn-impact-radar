@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Connection, Engine
 
 # 数据库连接串：从环境变量 DB_URL 读取，缺省为本地复现环境业务库
@@ -69,6 +69,36 @@ def normalize_role(role: str) -> str | None:
     """把角色输入归一化为 sys_user.role 的标准值；非法输入返回 None。"""
     key = str(role or "").strip()
     return ROLE_ALIASES.get(key) or ROLE_ALIASES.get(key.upper())
+
+
+# 智能体在人工确认前预写 draft 时使用的占位操作人：不对应 sys_user 账号，
+# 仅作草稿归属标记，不获得写权限；真实写操作必须由具名工艺员触发。
+AGENT_PLACEHOLDER_ACTORS: frozenset[str] = frozenset({"local-repro", "local-seed", "system"})
+
+
+def check_write_actor(conn: Connection, actor: str | None) -> dict[str, Any] | None:
+    """校验写工具的操作人是否具备写权限，返回 None 表示放行，否则返回统一错误。
+
+    与 REST 写接口 deps.require_engineer / rules.assert_write_role 同一口径：
+    具名操作人必须是 sys_user 中真实存在、角色为 ENGINEER 的本人，管理员与
+    其它角色一律拒绝；占位操作人只用于人工确认前的 draft 预写，不代表真实授权。
+    会签工具 signoff_submit 走各角色签自己那一栏的独立口径，不调用本函数。
+    """
+    name = str(actor or "").strip()
+    if not name or name in AGENT_PLACEHOLDER_ACTORS:
+        return None
+    row = conn.execute(
+        text("SELECT role FROM sys_user WHERE username = :u"), {"u": name}
+    ).first()
+    if row is None:
+        return err(CODE_NO_PERMISSION, "操作人不是 sys_user 中的真实用户", {"actor": name})
+    if str(row[0] or "").strip().upper() != ROLE_ENGINEER:
+        return err(
+            CODE_NO_PERMISSION,
+            "写操作仅工艺员本人可执行，其余角色只读 / 会签",
+            {"actor": name, "role": str(row[0] or "")},
+        )
+    return None
 
 
 def has_evidence(file_name: str | None, page: str | None) -> bool:

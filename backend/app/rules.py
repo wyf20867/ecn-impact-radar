@@ -40,6 +40,16 @@ def has_evidence(item: ImpactItem) -> bool:
     return file_ok and page_ok
 
 
+def assert_write_role(role: str) -> None:
+    """写操作统一角色门禁：仅工艺员（ENGINEER）本人可执行写操作。
+
+    管理员与其它角色一律拒绝。REST 写接口与智能体人工确认闸门共用此口径，
+    避免两条入口对「谁能写」给出不同判定；只读与会签动作不经过此函数。
+    """
+    if str(role or "").upper() != Role.ENGINEER.value:
+        raise BizError(Code.NO_PERMISSION, "仅工艺员可执行写操作，其余角色只读 / 会签", 403)
+
+
 def assert_submit_rules(items: Sequence[ImpactItem]) -> None:
     """提交会签前置校验：逐条依据出处 + 必需影响对象类型。
 

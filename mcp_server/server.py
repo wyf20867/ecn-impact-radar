@@ -312,6 +312,12 @@ def _impact_item_write(
         )
 
     # 逐条校验：依据出处唯一口径（文件 + 页码均非空），BOM 行号仅补充定位
+    # 写权限：逐条校验具名操作人必须是工艺员本人（占位符为确认前 draft 预写，放行）
+    for it in items or []:
+        denied = config.check_write_actor(conn, str(it.get("updated_by") or ""))
+        if denied is not None:
+            return denied
+
     rejected: list[dict[str, Any]] = []
     for idx, it in enumerate(items or []):
         reasons: list[str] = []
@@ -546,6 +552,10 @@ def _change_log_write(
         return config.err(
             config.CODE_INVALID_PARAM, "action 不能为空", {"ecn_id": ecn_id}
         )
+    # 写权限：具名操作人必须是工艺员本人（占位符为确认前 draft 预写，放行）
+    denied = config.check_write_actor(conn, operator)
+    if denied is not None:
+        return denied
     # workshop_notified / published_at 保持默认（0 / NULL），不触碰发布相关字段
     conn.execute(
         text(

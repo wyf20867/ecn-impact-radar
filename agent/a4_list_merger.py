@@ -22,11 +22,11 @@ from base import (
     ImpactItem,
     ItemStatus,
     REQUIRED_OBJECT_TYPES,
-    Role,
     RunContext,
     SysUser,
     assert_submit_rules,
     assert_transition,
+    assert_write_role,
     record,
 )
 from mcp_client import list_of, unwrap
@@ -40,14 +40,22 @@ def _has_ev(c: dict[str, Any]) -> bool:
 
 
 def _is_confirmed(ctx: RunContext) -> bool:
-    """人工确认闸门：只有显式传入真实、非管理员的确认人才放行，默认拒绝。"""
+    """人工确认闸门：仅显式传入真实、具写权限的工艺员本人时放行，默认拒绝。
+
+    角色判定复用 rules.assert_write_role，与 REST 写接口 / 工具层同口径：
+    管理员与非工艺员即使账号真实存在，也不得作为确认人放行清单提交。
+    """
     name = (ctx.confirmed_by or "").strip()
     if not name:
         return False
     user = ctx.db.query(SysUser).filter(SysUser.username == name).first()
     if user is None:
         return False
-    return str(user.role).upper() != Role.ADMIN.value
+    try:
+        assert_write_role(str(user.role))
+    except BizError:
+        return False
+    return True
 
 
 async def run(ctx: RunContext, a3: AgentResult) -> AgentResult:
@@ -120,6 +128,7 @@ async def run(ctx: RunContext, a3: AgentResult) -> AgentResult:
             failure_handling="整批拒绝、漏列拦截、无依据拦截：不推进状态，转人工",
             llm_mode="not_used",
             tool_names=["impact_item_write"],
+            tool_outcomes=[{"tool": "impact_item_write", "code": write_res.get("code")}],
         )
         return AgentResult(
             agent_id="A4",
@@ -163,6 +172,7 @@ async def run(ctx: RunContext, a3: AgentResult) -> AgentResult:
             failure_handling="未显式确认人则拒绝放行，输出待确认清单，不写基线事件、不推进状态",
             llm_mode="not_used",
             tool_names=["impact_item_write"],
+            tool_outcomes=[{"tool": "impact_item_write", "code": write_res.get("code")}],
         )
         return AgentResult(
             agent_id="A4",
@@ -258,6 +268,7 @@ async def run(ctx: RunContext, a3: AgentResult) -> AgentResult:
         failure_handling="整批拒绝 / 漏列拦截 / 无依据拦截均由规则与工具共同保证，拦截即停 draft",
         llm_mode="not_used",
         tool_names=["impact_item_write", "change_log_write"],
+        tool_outcomes=[{"tool": c["tool"], "code": c.get("code")} for c in tool_calls],
     )
     return AgentResult(
         agent_id="A4",

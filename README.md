@@ -40,8 +40,9 @@ ecn_radar/
 
 docs/
 ├─ *.py                 可运行脚本：演示(e2e)/评估/注入漏检/建演示数据/生成流程图
-├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ pdfs（生成件 + 公开质量案例）/ screenshots
+├─ assets/              可视化素材：flowcharts（5 张智能体流程图）/ pdfs（生成件 + 公开质量案例）/ video（讲解视频+配音）
 ├─ reports/             运行结果：评估 JSON / 运行日志 / 智能体运行记录
+├─ 项目文档/             D7 逐字稿（讲解资料，单独提交）
 └─ archive/             一次性迁移脚本（已用完，留档）
 ```
 
@@ -65,14 +66,14 @@ docs/
 - [x] 登录 + 管理员添加用户 + 5 套 CRUD；重启持久化；非法输入/未登录被拒（HTTP 冒烟 69/69）
 - [x] 5 个智能体 A1–A5 钉在一条链上，5 张流程图共 43 节点（`docs/assets/flowcharts/A1..A5.svg`）
 - [x] MCP server（5 工具）+ LangChain client；1 个 RAG + 4 个业务库工具（server 17/17、client 5/5）
-- [x] 影响项可回链依据（文件 + 页码）；阈值往多列偏；人工确认闸门在提交会签前；依据原文可直接打开 PDF（生成件来自固定语料，另有 3 份 NHTSA / GPO 公开汽车质量案例，来源见 `mcp_server/corpus/docs_data.py`）
+- [x] 影响项可回链依据（文件 + 页码）；阈值往多列偏；人工确认闸门在提交会签前；依据原文可直接打开 PDF（生成件来自固定语料，另有 12 份公开真实案例：NHTSA / GPO / 中国政府网 / 市场监管总局 / 国家能源局，来源见 `mcp_server/corpus/docs_data.py` 的 `source_url`）
 - [x] 红线三层保障：界面二次确认 + 后端规则 + 工具执行前钩子（护栏自测 9/9）
 - [x] 七轮反馈循环已固化进 `SKILL.md`，每轮「先改规则 → 再修代码 → 同任务复跑」
 - [x] 90 秒演示路径（`uv run python docs/d5_e2e.py` PASS 37/37）
 - [x] 角色差异：按角色显隐导航与落地工作台；业务数据共享是正确设计，差异在权责
 - [x] 评估三行数字（干净演示库、`docs/d6_evaluate.py` 可复跑）：检索召回 **13/13=100%**、页码精确率 **13/13=100%**；端到端 BOM 对象召回 **4/4=100%** / 依据文档召回 **7/7=100%** / 边界样本 **3/3**（A3 多意图 query + top_k 融合 + 类型前缀分配修复了原 1/7 短板）；编制时长取 `created_at→首次提交会签`，人工基线 3.5h 属甲方估计非自测成果；干净库会签轮次 6 份已提交 ECN 均为 1 轮
 - [x] 注入漏项测漏检：5 样本检出率 **5/5=100%**（`uv run python docs/d7_inject_miss_test.py`；A3 修复后原 INJ-01 作业指导书换版与 INJ-05 通用 SOP 均已命中）
-- [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ `LICENSE`（MIT）+ git 历史（`git log --oneline`）；逐字稿与讲解视频已从版本库移除，不再列入交付物
+- [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ `LICENSE`（MIT）+ git 历史（`git log --oneline`）+ D7 逐字稿（`docs/项目文档/13-D7-逐字稿.md`）与讲解视频（`docs/assets/video/ecn_radar_explainer.mp4`，含 6 段配音与 `build_video.py`）
 
 ## 长期记忆（勿删）
 

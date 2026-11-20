@@ -356,6 +356,7 @@ DOCUMENTS: list[dict[str, Any]] = [
     },
     {
         "file_name": "REAL-NHTSA-ODI-Engineering-Analysis.pdf",
+        "title_zh": "真实案例｜NHTSA 安全缺陷工程分析（EA 15-001）",
         "doc_type": "CHANGE_NOTE",
         "part_no": "B1-CAL-4821",
         "doc_version": "N/A",
@@ -375,6 +376,7 @@ DOCUMENTS: list[dict[str, Any]] = [
     },
     {
         "file_name": "REAL-GPO-Takata-Consent-Order.pdf",
+        "title_zh": "真实案例｜美国政府召回同意令与整改计划（Federal Register）",
         "doc_type": "CHANGE_NOTE",
         "part_no": "B1-CAL-4821",
         "doc_version": "N/A",
@@ -394,6 +396,7 @@ DOCUMENTS: list[dict[str, Any]] = [
     },
     {
         "file_name": "REAL-NHTSA-OrbitalATK-RootCause.pdf",
+        "title_zh": "真实案例｜Orbital ATK 气囊气体发生器根因分析报告",
         "doc_type": "CHANGE_NOTE",
         "part_no": "B1-CAL-4821",
         "doc_version": "N/A",
@@ -409,6 +412,139 @@ DOCUMENTS: list[dict[str, Any]] = [
              "inflator assembly that does not adequately prevent moisture intrusion under high humidity."
              "The investigation covered NHTSA recalls 15E-040 to 15E-043, approximately 23 million inflators."
              "关键词：根因分析 / 失效模式 / 湿度 / 温度循环 / 设计变更 / 会签追溯。"),
+        ],
+    },
+    {
+        "file_name": "REAL-NHTSA-Defect-Inquiry-Letter.pdf",
+        "title_zh": "真实案例｜NHTSA 缺陷调查与召回信息请求函（加速踏板弹簧）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://static.nhtsa.gov/odi/inv/2014/INRL-EQ14012-61328.pdf",
+        "pages": [
+            ("P1",
+             "公开行业质量案例（非本零件）：NHTSA Office of Defects Investigation information request letter，"
+             "Investigation EQ 14-012，Accelerator Pedal Power Spring。The letter requests defect decision information,"
+             "recall notifications, owner letters, dealer communications and quarterly recall status reports under 49 CFR 573.7."
+             "关键词：缺陷调查 / 召回通知 / 经销商沟通 / 季度报告 / 证据留痕。"),
+            ("P2",
+             "公开行业质量案例（非本零件）：Recall Campaign SR13-72 Accelerator Pedal Power Spring。"
+             "Manufacturer recall notifications and associated documents must be submitted through the agency recalls portal;"
+             "a written response explaining a non-defect decision must include supporting documents, analysis and test reports."
+             "关键词：召回活动 / 书面答复 / 测试报告 / 变更追溯。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-缺陷汽车产品召回管理条例.pdf",
+        "title_zh": "真实法规｜缺陷汽车产品召回管理条例（国务院令第626号）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://scjgj.cq.gov.cn/zfxxgk_225/fdzdgknr/lzyj/fgnew/xzfg/202012/W020211122485870573250.pdf",
+        "pages": [
+            ("P1",
+             "真实公开法规（非本零件）：缺陷汽车产品召回管理条例。规定缺陷定义、召回主体、生产者记录保存、"
+             "备案信息、缺陷调查、责令召回与法律责任。生产者应建立并保存汽车产品设计、制造、标识、检验等记录，"
+             "保存期不得少于10年；涉及安全的零部件生产者及零部件设计、制造、检验信息也须保存。"
+             "关键词：法规 / 缺陷 / 召回 / 记录保存 / 追溯 / 变更信息。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-缺陷汽车产品召回管理条例实施办法.pdf",
+        "title_zh": "真实规章｜缺陷汽车产品召回管理条例实施办法",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.samr.gov.cn/cms_files/filemanager/samr/www/samrnew/samrgkml/nsjg/fgs/202011/W020211116341059626253.pdf?fileName=W020211116341059626253.pdf",
+        "pages": [
+            ("P1",
+             "真实公开规章（非本零件）：缺陷汽车产品召回管理条例实施办法。生产者应建立健全汽车产品可追溯信息管理制度，"
+             "确保及时确定召回范围并通知车主；应保存设计、制造、标识、检验文件和质量控制信息，涉及安全的零部件"
+             "及其设计、制造、检验信息，以及生产批次和技术变更信息。关键词：可追溯 / 技术变更 / 零部件 / 检验记录。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-汽车召回用户指南.pdf",
+        "title_zh": "真实指南｜汽车召回用户指南（市场监管总局）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.gov.cn/lianbo/bumen/202503/P020250317302835648911.pdf",
+        "pages": [
+            ("P1",
+             "真实公开指南（非本零件）：市场监管总局发布的汽车召回用户指南，面向消费者说明汽车召回基本知识、"
+             "车辆缺陷线索报告、召回范围查询、配合生产者实施召回维修及召回维权。该 PDF 为扫描版，"
+             "本地索引使用官方页面摘要。关键词：召回查询 / 缺陷线索 / 维修 / 用户指南。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-家用汽车三包规定.pdf",
+        "title_zh": "真实规章｜家用汽车产品修理更换退货责任规定（汽车三包）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.samr.gov.cn/cms_files/filemanager/samr/www/samrnew/samrgkml/nsjg/fgs/202107/W020211127446732650828.pdf",
+        "pages": [
+            ("P1",
+             "真实公开规章（非本零件）：家用汽车产品修理更换退货责任规定。生产者应配备产品合格证、三包凭证、"
+             "维修保养手册等随车文件，并向监管部门备案车型信息、销售和修理网点资料。修理记录须包含送修时间、"
+             "检查结果、修理项目、更换零部件名称和编号等，保存期不低于6年。关键词：三包 / 修理记录 / 零部件编号 / 质量责任。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-智能网联汽车准入召回OTA技术指南.pdf",
+        "title_zh": "真实指南｜智能网联汽车准入、召回及 OTA 升级技术指南",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/202503/P020250301697664331970.pdf",
+        "pages": [
+            ("P1",
+             "真实公开指南（非本零件）：智能网联汽车产品准入、召回及软件在线升级管理与技术指南。"
+             "企业健全质量安全体系、产品技术标准和 OTA 升级管理制度；涉及产品主要技术参数变更的 OTA 升级，"
+             "应取得产品变更许可并完成备案后方可实施。关键词：OTA / 软件升级 / 参数变更 / 召回 / 备案。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-车辆产品主要技术参数新增.pdf",
+        "title_zh": "真实附件｜车辆产品主要技术参数（智能网联新增）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/202503/P020250301697664463428.pdf",
+        "pages": [
+            ("P1",
+             "真实公开附件（非本零件）：车辆产品主要技术参数新增项，包括摄像头、毫米波雷达、激光雷达、超声波传感器、"
+             "车载卫星定位、惯性导航、组合驾驶辅助系统 ECU 硬件、软件型号与主版本号、软件架构特征、"
+             "智能驾驶操作系统等。关键词：技术参数 / 软件版本 / ECU / 传感器 / 变更备案。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-智能网联汽车事件事故报告内容.pdf",
+        "title_zh": "真实附件｜智能网联汽车产品事件事故报告主要内容",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "https://www.gov.cn/zhengce/zhengceku/202503/P020250301697664535879.pdf",
+        "pages": [
+            ("P1",
+             "真实公开附件（非本零件）：智能网联汽车产品事件事故报告主要内容。车辆基本信息需记录 VIN、动力类型、"
+             "组合驾驶辅助系统功能、EDR 信息、召回及维修保养记录、技术服务活动、召回活动和车辆软件升级记录；"
+             "事故信息需记录 ECU 信息、环境状态和原因初判。关键词：事故报告 / VIN / EDR / 软件升级记录 / 召回追溯。"),
+        ],
+    },
+    {
+        "file_name": "REAL-CN-电动汽车安全指南2019.pdf",
+        "title_zh": "真实指南｜电动汽车安全指南（2019版）",
+        "doc_type": "CHANGE_NOTE",
+        "part_no": "B1-CAL-4821",
+        "doc_version": "N/A",
+        "source_url": "http://www.nea.gov.cn/download/diandongqicheanquanzhinan.pdf",
+        "pages": [
+            ("P1",
+             "真实公开指南（非本零件）：电动汽车安全指南（2019版），由工业和信息化部、国家能源局指导编制，"
+             "中国汽车工业协会等组织编制。用于电动汽车整车、动力蓄电池、充电基础设施等安全设计与验证参考。"
+             "关键词：电动汽车 / 安全 / 动力电池 / 充电 / 验证。"),
         ],
     },
 ]
