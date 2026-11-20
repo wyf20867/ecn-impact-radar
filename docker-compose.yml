@@ -1,0 +1,96 @@
+# ECN 影响雷达｜工厂内网部署编排
+# 红线守卫：
+# 1) 仅绑定 127.0.0.1（宿主回环），不对 0.0.0.0/公网暴露，数据不出内网；
+# 2) MySQL 不映射宿主端口，仅 compose 内网可达；
+# 3) JWT_SECRET / DB 口令由 .env 注入，仓库内只有 .env.example 占位值；
+# 4) 无任何定时/后台发布触发，人工发布仍由界面显式操作（代码层红线不变）。
+services:
+  # 业务库 MySQL 8：6 张表由 db_schema.sql 初始化，不挂公网端口
+  db:
+    image: mysql:8.0
+    container_name: ecn_radar_db
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?请在 .env 设置 DB_PASSWORD}
+      MYSQL_DATABASE: ecn_radar
+      TZ: Asia/Shanghai
+    volumes:
+      - db_data:/var/lib/mysql
+      # 首次启动自动建 6 张表（幂等 DDL：CREATE DATABASE IF NOT EXISTS / CREATE TABLE IF NOT EXISTS）
+      - ./db_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+    networks: [ecn_net]
+
+  # 后端 + 智能体 + MCP server（同镜像，stdio 拉起 MCP）
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecn_radar_backend
+    depends_on:
+      db:
+        condition: service_healthy
+      init:
+        condition: service_completed_successfully
+    environment:
+      # 指向 compose 内网 db 服务，非公网地址
+      DB_URL: mysql+pymysql://root:${DB_PASSWORD:?请设置 DB_PASSWORD}@db:3306/ecn_radar?charset=utf8mb4
+      JWT_SECRET: ${JWT_SECRET:?请在 .env 设置强随机 JWT_SECRET}
+      JWT_EXPIRE_MINUTES: ${JWT_EXPIRE_MINUTES:-1440}
+      TZ: Asia/Shanghai
+      # 本地模型服务可选：不配置则智能体按既有规则兜底（rule_fallback），不影响主流程
+      ECN_OLLAMA_BASE_URL: ${ECN_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      # Chroma 向量目录固定容器内路径（与 mcp_server/config.py 一致）
+      ECN_RUNLOG_ENABLED: ${ECN_RUNLOG_ENABLED:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - chroma_data:/app/data/chroma
+    # 不映射宿主端口：后端仅 compose 内网可达，外部统一经 frontend(Nginx) 访问
+    expose: ["8000"]
+    restart: unless-stopped
+    networks: [ecn_net]
+
+  # 一次性初始化：灌入干净演示数据（测试账号 + 23 张演示单），幂等可重跑
+  init:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ecn_radar_init
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DB_URL: mysql+pymysql://root:${DB_PASSWORD:?请设置 DB_PASSWORD}@db:3306/ecn_radar?charset=utf8mb4
+      TZ: Asia/Shanghai
+    # 先灌基础演示账号，再用 --reset 重建干净演示库；--reset 幂等，重复执行无副作用
+    command: >
+      sh -c "python backend/seed.py && python docs/build_demo_data.py --reset"
+    restart: "no"
+    networks: [ecn_net]
+
+  # 前端 Nginx：唯一对外入口，仅绑定宿主回环（工厂内网机器上按需改绑内网 IP）
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ecn_radar_frontend
+    depends_on: [backend]
+    ports:
+      # 127.0.0.1 绑定 = 不对外网暴露；需在工厂内网其它机器访问时，
+      # 改为内网网卡 IP（如 192.168.x.x:8080:80），切勿绑 0.0.0.0 上公网。
+      - "${BIND_ADDR:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+    restart: unless-stopped
+    networks: [ecn_net]
+
+volumes:
+  db_data:
+  chroma_data:
+
+networks:
+  ecn_net:
+    driver: bridge

@@ -9,7 +9,6 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Query
-from sqlalchemy import case
 from sqlalchemy.exc import IntegrityError
 
 from app.constants import Code, EcnStatus, ItemStatus, SignoffStatus
@@ -45,17 +44,10 @@ def list_ecn(
     if status:
         q = q.filter(Ecn.status == status)
     total = q.count()
-    # 已完成会签（signed / logged / published）排前面，组内按主单最后变更时间倒序——
-    # 签完、登记台账、人工发布都会更新 ecn.updated_at，所以「刚签完 / 刚发布」自然在最上面。
-    done = Ecn.status.in_(
-        (EcnStatus.SIGNED.value, EcnStatus.LOGGED.value, EcnStatus.PUBLISHED.value)
-    )
+    # 按 ECN 编号降序：编号是 ECN-<年>-<4位序号>，新增单取最大序号+1，
+    # 故降序即「新增的在最前面」（如 ECN-2026-0120 排在 0119 之前）。
     rows = (
-        q.order_by(
-            case((done, 0), else_=1),
-            Ecn.updated_at.desc(),
-            Ecn.id.desc(),
-        )
+        q.order_by(Ecn.ecn_no.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)
         .all()

@@ -1,0 +1,15 @@
+# 构建上下文排除：依赖、运行产物、密钥、IDE，防止镜像臃肿与密钥泄漏
+.git
+.idea
+.venv
+**/__pycache__
+**/*.pyc
+**/*.log
+node_modules
+frontend/dist
+data/chroma
+data/mysql
+.env
+backend/.env
+*.md
+!README.md

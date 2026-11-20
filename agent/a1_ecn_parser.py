@@ -99,8 +99,13 @@ def _correct(parsed: dict[str, Any], fallback: dict[str, Any], text: str) -> dic
     return out
 
 
-async def run(ctx: RunContext, ecn_text: str) -> AgentResult:
-    """执行 A1，返回要点包 AgentResult。"""
+async def run(ctx: RunContext, ecn_text: str, *, persist: bool = True) -> AgentResult:
+    """执行 A1，返回要点包 AgentResult。
+
+    persist=False 供只读预核对用：不建 ECN 草稿、不写库，仅返回要点包；
+    A2/A3 仍能用要点里的零件号/版本做邻域与 RAG 召回（历史同类 ECN 检索退为空，
+    不影响预览目的）。默认 True 保持既有流水线行为不变。
+    """
     # ② 模型抽取（只给建议/解释）；失败或 use_llm=False 时回退正则规则；
     #    关键字段在 _correct 里一律以规则为准，模型不决定 part_no/version/ecn_no
     fallback = _rule_extract(ecn_text)
@@ -168,20 +173,24 @@ async def run(ctx: RunContext, ecn_text: str) -> AgentResult:
         )
 
     # ⑤ 创建 ECN 主记录 status=draft（SQLAlchemy 直连；MCP 无建 ECN 工具）
-    ecn = Ecn(
-        ecn_no=ecn_no,
-        title=title,
-        part_no=part_no,
-        part_version=version,
-        summary="本地复现用模拟数据｜" + str(points["summary"])[:200],
-        safety_flag=ctx.safety_flag,
-        status=EcnStatus.DRAFT.value,
-        created_by=ctx.confirmed_by or "local-repro",
-    )
-    ctx.db.add(ecn)
-    ctx.db.commit()
+    # persist=False（只读预核对）：不建单、不写库，用哨兵 id=-1 让历史同类检索退为空。
+    if persist:
+        ecn = Ecn(
+            ecn_no=ecn_no,
+            title=title,
+            part_no=part_no,
+            part_version=version,
+            summary="本地复现用模拟数据｜" + str(points["summary"])[:200],
+            safety_flag=ctx.safety_flag,
+            status=EcnStatus.DRAFT.value,
+            created_by=ctx.confirmed_by or "local-repro",
+        )
+        ctx.db.add(ecn)
+        ctx.db.commit()
+        ctx.ecn_id = int(ecn.id)
+    else:
+        ctx.ecn_id = -1  # 哨兵：非真实记录，A2 历史检索查不到，符合预览只读
     # 写回共享上下文，供 A2/A3/A4/A5 使用
-    ctx.ecn_id = int(ecn.id)
     ctx.ecn_no = ecn_no
     ctx.part_no = part_no
     ctx.part_version = version

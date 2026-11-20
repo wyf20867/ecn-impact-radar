@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +17,10 @@ from langchain_mcp_adapters.client import MultiServerMCPClient
 from langchain_mcp_adapters.tools import load_mcp_tools
 
 ROOT = Path(__file__).resolve().parents[1]
-VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"
+# 用当前进程解释器（sys.executable）而非硬编码 Windows venv 路径：
+# 本地用 venv python 启动时它指向 .venv 解释器；Docker 容器内指向容器 python，
+# 两者都能拉起 stdio MCP server，且提示信息不会污染 JSON-RPC 帧。
+VENV_PY = Path(sys.executable)
 
 # 工具名严格按 api_spec.md 与 requirements.md
 EXPECTED_TOOLS = (

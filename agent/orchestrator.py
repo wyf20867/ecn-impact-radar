@@ -128,6 +128,81 @@ def _finalize(
     }
 
 
+async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
+    """只读预核对：跑 A1→A2→A3 三步召回，展示"提交会签前"的智能体建议。
+
+    红线（务必守住）：
+    - 只调只读 MCP 工具（bom_neighborhood_query / doc_search），不进 A4/A5；
+    - 不写任何业务表：不落影响项、不写会签、不写变更日志、不改 ECN 状态；
+    - 不触发人工确认闸门与发布——这些仍由正式的提交会签流程负责。
+
+    用途：给界面一个可演示的"智能体怎么找依据"入口，不造测试垃圾单。
+    """
+    logger = RunLogger(
+        DEFAULT_RUNLOG_PATH,
+        enabled=os.environ.get("ECN_RUNLOG_ENABLED", "1") != "0",
+    )
+    async with open_tools() as tools:
+        db = make_db()
+        try:
+            ctx = RunContext(
+                tools=tools, db=db, runlog=logger,
+                confirmed_by=None, publish=False, published_by=None,
+                safety_flag=0, use_llm=use_llm,
+            )
+            r1 = await a1_ecn_parser.run(ctx, ecn_text, persist=False)
+            if not r1.ok:
+                return {"ok": False, "stage": "A1", "errors": r1.errors}
+            r2 = await a2_bom_neighbor.run(ctx, r1)
+            if not r2.ok:
+                return {"ok": False, "stage": "A2", "errors": r2.errors}
+            r3 = await a3_doc_retriever.run(ctx, r2)
+            if not r3.ok:
+                return {"ok": False, "stage": "A3", "errors": r3.errors}
+
+            candidates = list(r3.payload.get("candidates", []))
+            evidenced = [c for c in candidates if str(c.get("evidence_file") or "") and str(c.get("evidence_page") or "")]
+            return {
+                "ok": True,
+                "ecn_no": r1.payload.get("ecn_no"),
+                "part_no": r1.payload.get("part_no"),
+                "part_version": r1.payload.get("part_version"),
+                "summary": r1.payload.get("summary"),
+                "candidate_count": len(candidates),
+                "evidenced_count": len(evidenced),
+                "candidates": [
+                    {
+                        "object_type": c.get("object_type"),
+                        "object_ref": c.get("object_ref"),
+                        "evidence_file": c.get("evidence_file") or "",
+                        "evidence_page": c.get("evidence_page") or "",
+                        "reason": c.get("reason") or "",
+                    }
+                    for c in evidenced[:30]
+                ],
+                "tool_calls": r3.payload.get("tool_calls", []),
+                "runlog_records": logger.record_count,
+                # 逐条运行记录：任务判断→工具选择→调用参数→返回结果→写操作→失败处理，
+                # 供界面现场展示"智能体怎么一步步干活"，答辩时可见而非只存在文件里。
+                "runlog": [
+                    {
+                        "seq": rec.get("seq"),
+                        "agent_id": rec.get("agent_id"),
+                        "任务判断": rec.get("任务判断"),
+                        "工具选择": rec.get("工具选择"),
+                        "调用参数": rec.get("调用参数"),
+                        "返回结果": rec.get("返回结果"),
+                        "写操作": rec.get("写操作"),
+                        "失败处理": rec.get("失败处理"),
+                    }
+                    for rec in logger.records
+                ],
+                "note": "只读预核对：A1 以 persist=False 运行，未写入任何业务表，未提交会签，未发布；结果仅供人工核对参考",
+            }
+        finally:
+            db.close()
+
+
 async def _run_sequential(
     ctx: RunContext, ecn_text: str
 ) -> tuple[dict[str, AgentResult], list[str]]:

@@ -673,7 +673,7 @@ function openDrawer(row: ImpactItem): void {
   selectedHit.value = null
   widened.value = false
   drawerVisible.value = true
-  void runSearch()
+  // 只预填检索词，不自动检索：由用户点「检索」按钮触发，避免一进来就跑 RAG
 }
 // 单次检索：始终带当前 ECN 的零件号过滤（part_no），返回命中列表
 async function doSearch(keyword: string): Promise<DocHit[]> {

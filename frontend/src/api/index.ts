@@ -79,6 +79,25 @@ export const api = {
     request<ImpactItem>(`/impact-items/${id}`, { method: 'PUT', body }),
   deleteItem: (id: number) => request<IdResult>(`/impact-items/${id}`, { method: 'DELETE' }),
 
+  // 智能体预核对（只读：跑 A1–A3 召回，不写库、不提交、不发布）
+  previewAgents: (text: string) =>
+    request<{
+      ok: boolean
+      stage?: string
+      errors?: string[]
+      ecn_no?: string
+      part_no?: string
+      part_version?: string
+      summary?: string
+      candidate_count?: number
+      evidenced_count?: number
+      candidates?: { object_type: string; object_ref: string; evidence_file: string; evidence_page: string; reason: string }[]
+      tool_calls?: { tool: string; label?: string; hits?: number }[]
+      runlog_records?: number
+      runlog?: { seq: number; agent_id: string; 任务判断: string; 工具选择: string; 调用参数: unknown; 返回结果: unknown; 写操作: unknown; 失败处理: string }[]
+      note?: string
+    }>('/agent/preview', { method: 'POST', body: { text } }),
+
   // 文档检索（本地复现用模拟语料）
   searchDocs: (params: { q: string; part_no?: string; top_k: number }) =>
     request<DocSearchData>('/docs/search', { params }),

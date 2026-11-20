@@ -9,6 +9,7 @@
         </p>
       </div>
       <div class="page-actions">
+        <el-button v-if="isEngineer" @click="openPreview">智能体预核对</el-button>
         <el-button v-if="isEngineer" type="primary" :icon="Plus" @click="openCreate">新增 ECN</el-button>
       </div>
     </div>
@@ -120,6 +121,57 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <!-- 智能体预核对：只读跑 A1–A3 召回，展示提交会签前的智能体建议 -->
+    <el-dialog v-model="previewVisible" title="智能体预核对（只读）" width="760px">
+      <el-alert type="info" :closable="false" show-icon
+        title="只读预览：跑 A1 要点解析 → A2 BOM 邻域 → A3 依据检索，不写库、不提交会签、不发布。"
+        style="margin-bottom: 14px" />
+      <el-input v-model="previewText" type="textarea" :rows="3"
+        placeholder="输入变更描述，如：B1-CAL-4821 版本 A，密封圈扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书" />
+      <div style="margin-top: 10px">
+        <el-button type="primary" :loading="previewing" @click="runPreview">开始预核对</el-button>
+      </div>
+      <div v-if="previewResult" style="margin-top: 16px">
+        <div class="preview-summary">
+          <span>识别零件：<b class="mono">{{ previewResult.part_no || '—' }}</b></span>
+          <span>版本：{{ previewResult.part_version || '—' }}</span>
+          <span>召回候选：<b>{{ previewResult.candidate_count ?? 0 }}</b></span>
+          <span>带依据：<b>{{ previewResult.evidenced_count ?? 0 }}</b></span>
+        </div>
+        <el-collapse style="margin-top: 12px">
+          <el-collapse-item :title="`智能体运行过程（${previewResult.runlog?.length ?? 0} 条：A1 解析 → A2 BOM → A3 依据）`" name="runlog">
+            <el-table :data="previewResult.runlog || []" size="small" max-height="240">
+              <el-table-column prop="agent_id" label="智能体" width="72" />
+              <el-table-column prop="任务判断" label="任务判断" min-width="180" show-overflow-tooltip />
+              <el-table-column prop="工具选择" label="工具选择" min-width="180" show-overflow-tooltip />
+              <el-table-column label="写操作" min-width="140" show-overflow-tooltip>
+                <template #default="{ row }">
+                  {{ Array.isArray(row.写操作) ? row.写操作.join('；') : (row.写操作 || '无（只读）') }}
+                </template>
+              </el-table-column>
+            </el-table>
+            <div class="preview-note">每条记录含：任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理；完整 JSONL 见 docs/reports/d4_demo_run.jsonl。</div>
+          </el-collapse-item>
+        </el-collapse>
+        <div class="preview-summary" style="margin-top: 12px">召回候选明细：</div>
+        <el-table :data="previewResult.candidates || []" size="small" max-height="280" style="margin-top: 10px">
+          <el-table-column prop="object_type" label="类型" width="130" />
+          <el-table-column prop="object_ref" label="影响对象" min-width="150" show-overflow-tooltip />
+          <el-table-column label="依据出处" min-width="220" show-overflow-tooltip>
+            <template #default="{ row }">
+              <span class="mono">{{ row.evidence_file }}</span>
+              <span v-if="row.evidence_page" class="muted"> / {{ row.evidence_page }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="reason" label="召回理由" min-width="160" show-overflow-tooltip />
+        </el-table>
+        <div class="preview-note">{{ previewResult.note }}</div>
+      </div>
+      <template #footer>
+        <el-button @click="previewVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -149,6 +201,49 @@ const filters = reactive<{ part_no: string; status: string }>({ part_no: '', sta
 // 建单 / 改 / 删仅工艺员（后端同样只对草稿 + 工艺员开放）
 const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
 const currentRoleName = computed(() => roleLabel(authState.user?.role ?? ''))
+
+// 智能体预核对（只读）：结果类型与 /agent/preview 返回对齐
+interface PreviewResult {
+  ok: boolean
+  stage?: string
+  errors?: string[]
+  part_no?: string
+  part_version?: string
+  candidate_count?: number
+  evidenced_count?: number
+  candidates?: { object_type: string; object_ref: string; evidence_file: string; evidence_page: string; reason: string }[]
+  runlog?: { seq: number; agent_id: string; 任务判断: string; 工具选择: string; 调用参数: unknown; 返回结果: unknown; 写操作: unknown; 失败处理: string }[]
+  note?: string
+}
+const previewVisible = ref(false)
+const previewing = ref(false)
+const previewText = ref('')
+const previewResult = ref<PreviewResult | null>(null)
+
+function openPreview(): void {
+  previewResult.value = null
+  previewText.value = 'B1-CAL-4821 版本 A，密封圈扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书'
+  previewVisible.value = true
+}
+
+async function runPreview(): Promise<void> {
+  if (previewText.value.trim().length < 4) {
+    ElMessage.warning('变更描述至少 4 个字')
+    return
+  }
+  previewing.value = true
+  try {
+    const data = await api.previewAgents(previewText.value.trim())
+    previewResult.value = data
+    logAction('智能体预核对', '预核对', previewText.value.slice(0, 40),
+      `只读召回 ${data.candidate_count ?? 0} 条候选（未写库）`, authState.user?.username ?? 'unknown')
+    if (!data.ok) ElMessage.warning(`预核对在 ${data.stage ?? '?'} 阶段停止：${data.errors?.join('；') ?? ''}`)
+  } catch (e) {
+    ElMessage.error(`预核对失败：${e instanceof Error ? e.message : String(e)}`)
+  } finally {
+    previewing.value = false
+  }
+}
 
 async function fetchList(): Promise<void> {
   loading.value = true
@@ -315,4 +410,8 @@ function goImpact(id: number): void {
 .bc-name { font-size: 12.5px; color: var(--text-2); }
 .bc-time { font-size: 11px; color: var(--muted); }
 .form-row :deep(.el-form-item) { margin-bottom: 18px; }
+.preview-summary {
+  display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: var(--text-2);
+}
+.preview-note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 </style>
