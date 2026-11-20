@@ -43,6 +43,7 @@ import a2_bom_neighbor
 import a3_doc_retriever
 import a4_list_merger
 import a5_signoff_ledger
+import graph as langgraph_pipeline
 
 # 演示默认文本：不含 ECN 编号，A1 会补带时间戳的唯一 ecn_no，保证重复运行幂等
 DEFAULT_TEXT = (
@@ -127,6 +128,62 @@ def _finalize(
     }
 
 
+async def _run_sequential(
+    ctx: RunContext, ecn_text: str
+) -> tuple[dict[str, AgentResult], list[str]]:
+    """原顺序编排（保留作对照与回退）：A1→A2→A3→A4→闸门→A5，失败/闸门即停。
+
+    逻辑与图编排完全等价，业务判断仍在各 agent 与 rules.py，本函数只做顺序推进。
+    """
+    results: dict[str, AgentResult] = {}
+    errors: list[str] = []
+
+    r1 = await a1_ecn_parser.run(ctx, ecn_text)
+    results["A1"] = r1
+    errors.extend(r1.errors)
+    if not r1.ok:
+        return results, errors
+
+    r2 = await a2_bom_neighbor.run(ctx, r1)
+    results["A2"] = r2
+    errors.extend(r2.errors)
+    if not r2.ok:
+        return results, errors
+
+    r3 = await a3_doc_retriever.run(ctx, r2)
+    results["A3"] = r3
+    errors.extend(r3.errors)
+    if not r3.ok:
+        return results, errors
+
+    r4 = await a4_list_merger.run(ctx, r3)
+    results["A4"] = r4
+    errors.extend(r4.errors)
+    if not r4.ok:
+        return results, errors
+    # 闸门默认拒绝：未确认则停 draft，绝不进入 A5、绝不提交、绝不推进状态
+    if r4.payload.get("gated"):
+        return results, errors
+
+    r5 = await a5_signoff_ledger.run(ctx, r4)
+    results["A5"] = r5
+    if not r5.ok:
+        errors.extend(r5.errors)
+    return results, errors
+
+
+async def _run_graph(
+    ctx: RunContext, ecn_text: str
+) -> tuple[dict[str, AgentResult], list[str]]:
+    """LangGraph 图编排：用 StateGraph 表达同样的顺序与闸门/失败分支。
+
+    节点内部调用的仍是同一批 aN.run()，闸门与安全签判定完全不变；本函数只把图的
+    状态投影回 (results, errors)，交给与顺序编排相同的 _finalize 汇总。
+    """
+    state = await langgraph_pipeline.run_graph(ctx, ecn_text)
+    return dict(state["results"]), list(state["errors"])
+
+
 async def run_pipeline(
     ecn_text: str,
     *,
@@ -140,6 +197,10 @@ async def run_pipeline(
 
     除 ``ecn_text`` 外全部为关键字参数；``confirmed_by`` 为人工确认闸门凭证，
     缺省 None 即默认拒绝、停在 draft。``use_llm=False`` 强制全程规则策略（CI 复跑）。
+
+    编排默认走 LangGraph（项目三能力项）；``ECN_USE_LANGGRAPH=0`` 可回退到原顺序
+    实现作对照。两条路径产出相同的 (results, errors)，经同一 _finalize 汇总，
+    闸门 / 安全件质量签 / 人工发布等红线逻辑不受影响。
     """
     # 运行记录写文件开关：selftest 反复运行时置 ECN_RUNLOG_ENABLED=0 只留内存
     logger = RunLogger(
@@ -159,45 +220,9 @@ async def run_pipeline(
                 safety_flag=int(safety_flag),
                 use_llm=use_llm,
             )
-            results: dict[str, AgentResult] = {}
-            errors: list[str] = []
-
-            # A1 ECN 要点解析
-            r1 = await a1_ecn_parser.run(ctx, ecn_text)
-            results["A1"] = r1
-            if not r1.ok:
-                errors.extend(r1.errors)
-                return _finalize(ctx, results, logger, errors)
-
-            # A2 BOM 邻域查询
-            r2 = await a2_bom_neighbor.run(ctx, r1)
-            results["A2"] = r2
-            if not r2.ok:
-                errors.extend(r2.errors)
-                return _finalize(ctx, results, logger, errors)
-
-            # A3 指导书/工序卡检索
-            r3 = await a3_doc_retriever.run(ctx, r2)
-            results["A3"] = r3
-            if not r3.ok:
-                errors.extend(r3.errors)
-                return _finalize(ctx, results, logger, errors)
-
-            # A4 影响清单合并 + 人工确认闸门
-            r4 = await a4_list_merger.run(ctx, r3)
-            results["A4"] = r4
-            if not r4.ok:
-                errors.extend(r4.errors)
-                return _finalize(ctx, results, logger, errors)
-            # 闸门默认拒绝：未确认则停 draft，绝不进入 A5、绝不提交、绝不推进状态
-            if r4.payload.get("gated"):
-                return _finalize(ctx, results, logger, errors)
-
-            # A5 会签与台账（含安全件强拦截、人工发布）
-            r5 = await a5_signoff_ledger.run(ctx, r4)
-            results["A5"] = r5
-            if not r5.ok:
-                errors.extend(r5.errors)
+            use_graph = os.environ.get("ECN_USE_LANGGRAPH", "1") != "0"
+            runner = _run_graph if use_graph else _run_sequential
+            results, errors = await runner(ctx, ecn_text)
             return _finalize(ctx, results, logger, errors)
         finally:
             db.close()

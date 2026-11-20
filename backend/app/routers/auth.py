@@ -25,7 +25,6 @@ from app.security import create_access_token, hash_password, verify_password
 router = APIRouter(prefix="/auth", tags=["认证"])
 
 
-@router.post("/register")
 def _next_user_id(db) -> int:
     """账号 ID 连续递增：取当前最大 ID + 1。
 
@@ -37,6 +36,7 @@ def _next_user_id(db) -> int:
     return int(current or 0) + 1
 
 
+@router.post("/register")
 def register(body: RegisterIn, db: DbSession) -> dict:
     """注册：密码 bcrypt 哈希入库；用户名唯一；禁止注册管理员。"""
     role = body.role.upper()

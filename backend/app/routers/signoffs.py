@@ -98,9 +98,12 @@ def create_signoff(body: SignoffCreate, db: DbSession, current_user: CurrentUser
             f"{target_role} 已确认过，不能重复确认；如需修改请先退回重算",
             409,
         )
-    # 未确认不可退回：只能撤回「自己已经做出」的确认，未确认时无从退起。
+    # 未确认不可「撤回确认」：withdraw 是撤回本人已做出的确认，未确认时无从退起。
+    # reject（真正驳回）不适用此限制——按 D1 第 9 问 A「驳回退回工艺员重算清单」，
+    # 会签人发现依据不足即可直接驳回整单，无需先确认过；驳回后整单回 draft、清单可编辑
+    # （见下方 REJECTED 分支）。两者语义严格区分，互不混用。
     if (
-        action in ("reject", "withdraw")
+        action == "withdraw"
         and (latest_mine is None or latest_mine.status != SignoffStatus.APPROVED.value)
     ):
         raise BizError(

@@ -26,11 +26,12 @@ from sqlalchemy.engine import Connection
 
 # 双模式导入：既支持 `import mcp_server.server`，也支持脚本直接运行
 try:
-    from . import config
+    from . import config, kg
     from .corpus import docs_data
     from .embeddings import embed
 except ImportError:  # uv run python mcp_server/server.py
     import config
+    import kg
     from corpus import docs_data
     from embeddings import embed
 
@@ -253,6 +254,58 @@ def _linkable(conn: Connection, hits: list[dict[str, Any]]) -> list[dict[str, An
     return [h for h in hits if h["chunk_id"] in linked]
 
 
+def _graph_recall_hits(
+    conn: Connection, part_no: str, limit: int
+) -> list[dict[str, Any]]:
+    """项目二·知识图谱补充召回：按零件的装配/文档关系图取关联文档实例。
+
+    只读：图谱在内存构建、doc_index 仅 SELECT；每条命中用真实的 ``chunk_id`` 回链，
+    未登记的实例直接跳过，不伪造依据。图谱命中排在向量命中之后（分数略低），
+    仅在精确向量命中不足时补位，服务召回率主指标，不改变 file+page 依据口径。
+    """
+    if not part_no or limit <= 0:
+        return []
+    graph = kg.build_graph()
+    related = kg.related_documents(graph, part_no)
+    if not related:
+        return []
+    seen_keys = {(d["file_name"], d["page"]) for d in related}
+    # 一次性查出这些文档实例在 doc_index 登记的真实 chunk_id（可回链）
+    # expanding bindparam 需要序列类型，sorted 同时保证查询顺序确定可复现
+    names = sorted({d["file_name"] for d in related})
+    stmt = text(
+        "SELECT file_name, page_no, chunk_id, part_no, doc_version FROM doc_index "
+        "WHERE file_name IN :names"
+    ).bindparams(bindparam("names", expanding=True))
+    rows = conn.execute(stmt, {"names": names}).fetchall()
+    hits: list[dict[str, Any]] = []
+    for r in rows:
+        file_name, page, chunk_id, p_no, version = (
+            str(r[0] or ""),
+            str(r[1] or ""),
+            str(r[2] or ""),
+            str(r[3] or ""),
+            str(r[4] or ""),
+        )
+        if (file_name, page) not in seen_keys or not chunk_id:
+            continue  # 只保留图谱认定关联、且有真实 chunk_id 的实例
+        hits.append(
+            {
+                "file_name": file_name,
+                "page": page,
+                "excerpt": "",  # 图谱命中不带正文摘要，依据仍为 file+page + chunk_id 回链
+                "score": 0.0,  # 低于任何向量命中，排序时排最后，仅作补位
+                "part_no": p_no,
+                "doc_version": version,
+                "chunk_id": chunk_id,
+                "source": "kg",  # 标记来源，便于观察/自测；调用方忽略该字段也不影响结构
+            }
+        )
+        if len(hits) >= limit:
+            break
+    return hits
+
+
 def _doc_search(
     conn: Connection, query: str, part_no: str, top_k: int
 ) -> dict[str, Any]:
@@ -277,21 +330,44 @@ def _doc_search(
 
     # 先按 part_no 精确过滤
     hits = _run({"part_no": part_no}) if part_no else _run(None)
-    # 召回优先：命中不足时放宽到全库补齐，宁可多列
+    for h in hits:
+        h.setdefault("source", "vector")
+
+    # 项目二·知识图谱补位：精确命中不足时，先用装配/文档关系图的关联文档补齐
+    # （确定性召回，服务召回率主指标）；图谱命中带真实 chunk_id，仍经过下方 _linkable
+    kg_added = 0
+    if len(hits) < k:
+        seen = {h["chunk_id"] for h in hits}
+        for h in _graph_recall_hits(conn, part_no, k - len(hits)):
+            if h["chunk_id"] not in seen:
+                hits.append(h)
+                seen.add(h["chunk_id"])
+                kg_added += 1
+            if len(hits) >= k:
+                break
+
+    # 召回优先：仍不足时放宽到全库向量补齐，宁可多列
     if len(hits) < k:
         seen = {h["chunk_id"] for h in hits}
         for h in _run(None):
             if h["chunk_id"] not in seen:
+                h.setdefault("source", "vector")
                 hits.append(h)
                 seen.add(h["chunk_id"])
             if len(hits) >= k:
                 break
-    # 回链校验 + 按相似度降序截断
+
+    # 回链校验 + 按相似度降序截断（图谱命中 score=0 排最后，仅作补位）
     hits = _linkable(conn, hits)
     hits.sort(key=lambda h: h["score"], reverse=True)
     hits = hits[:k]
     return config.ok(
-        {"hits": hits, "top_k": k, "returned": len(hits)},
+        {
+            "hits": hits,
+            "top_k": k,
+            "returned": len(hits),
+            "kg_added": kg_added,  # 本次由知识图谱补入的条数，便于评估召回贡献
+        },
         "RAG 检索完成（每条带 file_name + page）",
     )
 
