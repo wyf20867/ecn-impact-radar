@@ -7,6 +7,7 @@
 - 闸门在提交会签之前：未确认时停在 A4、绝不进入 A5、状态仍 draft；
 - 安全件缺质量本人签禁止进 logged、管理员不得代签（复用既有 agent 规则，图不改判定）；
 - 不自动发布：publish=False 时停 logged，publish=True 无真实发布人时拒绝。
+- 最大步数熔断：超 MAX_STEPS 即停、转人工、不写库、不发布；正常五步不触发。
 
 不新增业务数据写接口；全部走既有 MCP 工具与 rules.py，运行记录可关。
 结尾打印 PASS x / FAIL y，任一失败退出码非 0。
@@ -84,6 +85,27 @@ async def main_async() -> None:
     # 5) 不自动发布：默认 publish=False，无 A5 发布动作
     check("默认不触发发布",
           all(not a.get("payload", {}).get("published") for a in r_graph["agents"].values()))
+
+    # 6) 最大步数熔断：直接把上限压到 2，验证超步即停、转人工、不写会签、不发布
+    original_max = langgraph_pipeline.MAX_STEPS
+    try:
+        langgraph_pipeline.MAX_STEPS = 2
+        r_cap = await _run("1", "step-cap")
+    finally:
+        langgraph_pipeline.MAX_STEPS = original_max
+    check("超步触发熔断并记错误",
+          any("最大步数" in str(e) for e in r_cap["errors"]),
+          f"errors={r_cap['errors']}")
+    check("熔断后 fails、不ok", r_cap["ok"] is False)
+    check("熔断只跑到 A2、未进 A3 及之后",
+          set(r_cap["agents"]) == {"A1", "A2"},
+          f"agents={sorted(r_cap['agents'])}")
+    check("熔断停在 draft", r_cap["final_status"] == "draft")
+    check("熔断不自动发布",
+          all(not a.get("payload", {}).get("published") for a in r_cap["agents"].values()))
+
+    # 7) 正常上限（5）不误触发熔断：既有 r_graph 的 errors 应为空
+    check("正常五步不触发熔断", not any("最大步数" in str(e) for e in r_graph["errors"]))
 
 
 def main() -> int:

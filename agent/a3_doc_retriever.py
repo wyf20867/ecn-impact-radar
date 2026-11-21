@@ -281,7 +281,7 @@ async def run(ctx: RunContext, a2: AgentResult) -> AgentResult:
             "evidenced_count": evidenced_count,
             "evidence_missing_count": len(manual_supplement),
         },
-        writes=["impact_item.evidence_*（经 A4 落库，本节点只产出候选）"],
+        writes=[] if int(ctx.ecn_id or 0) < 0 else ["impact_item.evidence_*（经 A4 落库，本节点只产出候选）"],  # ecn_id=-1 预览哨兵→零写入
         failure_handling="无命中标 evidence_missing 转人工补录，样本进 badcase；模型检索词失败回退关键词",
         llm_mode=mode,
         tool_names=["doc_search"] * len(tool_calls),

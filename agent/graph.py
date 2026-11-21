@@ -7,6 +7,8 @@
   人工发布（publish=True + 真实用户）仍全部由各 agent 与 backend/app/rules.py 决定；
 - 图不碰数据库连接的创建与关闭（由 orchestrator.run_pipeline 的 try/finally 负责）；
 - 图不判定、不改写 ECN 状态，不触发任何发布点，不新增 MCP 工具，不改任何工具签名。
+- 步数熔断（MAX_STEPS）：业务层计数，超过上限即停并转人工，不写库、不发布；
+  这是 LangGraph 之外的一层显式护栏，回答「达到最大步数怎么收尾」，正常五步链不触发。
 
 因此 LangGraph 的引入不改变任何业务口径与红线，只是把原先「顺序函数调用 + 提前 return」
 显式建模成可观察的状态图（每个节点切换清晰、失败分支集中表达），便于答辩讲解与回归。
@@ -24,6 +26,9 @@ import a4_list_merger
 import a5_signoff_ledger
 from base import AgentResult, RunContext
 
+# 五步链 A1→A2→A3→A4→A5 的正常上限；第 6 次节点进入即视为异常（如误加环），熔断转人工。
+MAX_STEPS = 5
+
 
 class PipelineState(TypedDict, total=False):
     """图编排状态：仅承载控制流所需字段，不含数据库连接与业务状态。"""
@@ -34,6 +39,23 @@ class PipelineState(TypedDict, total=False):
     errors: list[str]
     failed: bool
     stopped: bool  # 闸门暂停：语义是「等人工确认」，不是错误
+    steps: int  # 已执行节点数，用于最大步数熔断
+
+
+def _guard_steps(state: PipelineState) -> bool:
+    """步数熔断：超过 MAX_STEPS 即标记 failed、记一条错误、不再执行任何节点。
+
+    只写状态（failed/errors），不碰数据库、不写业务表、不发布；熔断后条件边导向 END，
+    由 orchestrator._finalize 以数据库为准汇总——ecn 停在 draft，不写会签、不发布。
+    """
+    if int(state.get("steps", 0)) >= MAX_STEPS:
+        state["failed"] = True
+        state["errors"].append(
+            f"达到最大步数 {MAX_STEPS}，图中止执行并转人工（未推进状态、未提交会签、未发布）"
+        )
+        return False
+    state["steps"] = int(state.get("steps", 0)) + 1
+    return True
 
 
 def _record(state: PipelineState, agent_id: str, result: AgentResult) -> None:
@@ -45,24 +67,32 @@ def _record(state: PipelineState, agent_id: str, result: AgentResult) -> None:
 
 
 async def _node_a1(state: PipelineState) -> PipelineState:
+    if not _guard_steps(state):
+        return state
     r = await a1_ecn_parser.run(state["ctx"], state["ecn_text"])
     _record(state, "A1", r)
     return state
 
 
 async def _node_a2(state: PipelineState) -> PipelineState:
+    if not _guard_steps(state):
+        return state
     r = await a2_bom_neighbor.run(state["ctx"], state["results"]["A1"])
     _record(state, "A2", r)
     return state
 
 
 async def _node_a3(state: PipelineState) -> PipelineState:
+    if not _guard_steps(state):
+        return state
     r = await a3_doc_retriever.run(state["ctx"], state["results"]["A2"])
     _record(state, "A3", r)
     return state
 
 
 async def _node_a4(state: PipelineState) -> PipelineState:
+    if not _guard_steps(state):
+        return state
     r = await a4_list_merger.run(state["ctx"], state["results"]["A3"])
     _record(state, "A4", r)
     # 闸门默认拒绝：未确认时 a4 返回 gated=True，图在此停下，绝不进入 A5。
@@ -74,6 +104,8 @@ async def _node_a4(state: PipelineState) -> PipelineState:
 
 
 async def _node_a5(state: PipelineState) -> PipelineState:
+    if not _guard_steps(state):
+        return state
     r = await a5_signoff_ledger.run(state["ctx"], state["results"]["A4"])
     _record(state, "A5", r)
     return state
@@ -128,5 +160,6 @@ async def run_graph(ctx: RunContext, ecn_text: str) -> PipelineState:
         "errors": [],
         "failed": False,
         "stopped": False,
+        "steps": 0,
     }
     return await graph.ainvoke(initial)

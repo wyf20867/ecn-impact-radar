@@ -215,7 +215,7 @@ async def run(ctx: RunContext, ecn_text: str, *, persist: bool = True) -> AgentR
         tool_choice="bom_neighborhood_query（只读 PLM 快照零件号存在性校验）",
         call_args=tool_args,
         call_result=plm,
-        writes=["ecn.* 新增一行 status=draft（SQLAlchemy 直连）"],
+        writes=["ecn.* 新增一行 status=draft（SQLAlchemy 直连）"] if persist else [],  # 只读预核对不建单、零写入
         failure_handling="模型解析失败/超时回退正则；查重冲突转人工；PLM 校验失败不阻断",
         llm_mode=mode,
         tool_names=["bom_neighborhood_query"] if tool_used else [],

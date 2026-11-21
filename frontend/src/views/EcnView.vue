@@ -122,10 +122,10 @@
       </template>
     </el-dialog>
 
-    <!-- 智能体预核对：只读跑 A1–A3 召回，展示提交会签前的智能体建议 -->
+    <!-- 智能体预核对：只读跑 A1–A5 五步判断，展示提交会签前的智能体建议 -->
     <el-dialog v-model="previewVisible" title="智能体预核对（只读）" width="760px">
       <el-alert type="info" :closable="false" show-icon
-        title="只读预览：跑 A1 要点解析 → A2 BOM 邻域 → A3 依据检索，不写库、不提交会签、不发布。"
+        title="只读预览：A1 要点解析 → A2 BOM 邻域 → A3 依据检索 → A4 清单合规预检 → A5 会签/发布闸门；A1–A3 真实召回、A4/A5 规则预检，不写库、不提交会签、不发布。"
         style="margin-bottom: 14px" />
       <el-input v-model="previewText" type="textarea" :rows="3"
         placeholder="输入变更描述，如：B1-CAL-4821 版本 A，密封圈扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书" />
@@ -139,8 +139,12 @@
           <span>召回候选：<b>{{ previewResult.candidate_count ?? 0 }}</b></span>
           <span>带依据：<b>{{ previewResult.evidenced_count ?? 0 }}</b></span>
         </div>
+        <div class="preview-summary" style="margin-top: 8px">
+          <span>A4 清单预检：<b :style="{ color: previewResult.a4_precheck_pass ? 'var(--el-color-success)' : 'var(--el-color-danger)' }">{{ previewResult.a4_precheck_pass ? '通过' : '未通过' }}</b></span>
+          <span>A5 闸门：<b>{{ previewResult.a5_gate || '—' }}</b></span>
+        </div>
         <el-collapse style="margin-top: 12px">
-          <el-collapse-item :title="`智能体运行过程（${previewResult.runlog?.length ?? 0} 条：A1 解析 → A2 BOM → A3 依据）`" name="runlog">
+          <el-collapse-item :title="`智能体运行过程（${previewResult.runlog?.length ?? 0} 条：A1 解析 → A2 BOM → A3 依据 → A4 清单预检 → A5 闸门）`" name="runlog">
             <el-table :data="previewResult.runlog || []" size="small" max-height="240">
               <el-table-column prop="agent_id" label="智能体" width="72" />
               <el-table-column prop="任务判断" label="任务判断" min-width="180" show-overflow-tooltip />
@@ -213,6 +217,8 @@ interface PreviewResult {
   evidenced_count?: number
   candidates?: { object_type: string; object_ref: string; evidence_file: string; evidence_page: string; reason: string }[]
   runlog?: { seq: number; agent_id: string; 任务判断: string; 工具选择: string; 调用参数: unknown; 返回结果: unknown; 写操作: unknown; 失败处理: string }[]
+  a4_precheck_pass?: boolean
+  a5_gate?: string
   note?: string
 }
 const previewVisible = ref(false)

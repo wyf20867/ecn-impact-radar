@@ -34,6 +34,7 @@ from base import (
     RunContext,
     Signoff,
     make_db,
+    record,
 )
 from mcp_client import build_connection
 from runlog import RunLogger
@@ -128,15 +129,19 @@ def _finalize(
     }
 
 
-async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
-    """只读预核对：跑 A1→A2→A3 三步召回，展示"提交会签前"的智能体建议。
+async def run_preview(ecn_text: str, *, use_llm: bool = True, safety_flag: int = 0) -> dict[str, Any]:
+    """只读预核对：跑 A1→A5 五步的"判断逻辑"，展示完整智能体链路的建议。
+
+    A1–A3 真实调用只读 MCP 工具做召回与补依据；A4/A5 以"只读预检"方式展示
+    智能体的规则判断（清单合规、闸门、四方会签、安全件质量签、人工发布闸门），
+    与 rules.py 口径一致，但跳过所有写 MCP 调用。
 
     红线（务必守住）：
-    - 只调只读 MCP 工具（bom_neighborhood_query / doc_search），不进 A4/A5；
-    - 不写任何业务表：不落影响项、不写会签、不写变更日志、不改 ECN 状态；
-    - 不触发人工确认闸门与发布——这些仍由正式的提交会签流程负责。
+    - 只调只读 MCP 工具；A4/A5 预检是纯内存判断，不写任何业务表；
+    - 不落影响项、不写会签、不写变更日志、不改 ECN 状态；
+    - 不触发人工确认闸门与发布——签字/发布权始终留给人，仍由正式流程在页面完成。
 
-    用途：给界面一个可演示的"智能体怎么找依据"入口，不造测试垃圾单。
+    用途：给界面一个可演示"五个智能体各自干什么"的入口，不造测试垃圾单。
     """
     logger = RunLogger(
         DEFAULT_RUNLOG_PATH,
@@ -148,7 +153,7 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
             ctx = RunContext(
                 tools=tools, db=db, runlog=logger,
                 confirmed_by=None, publish=False, published_by=None,
-                safety_flag=0, use_llm=use_llm,
+                safety_flag=int(safety_flag), use_llm=use_llm,
             )
             r1 = await a1_ecn_parser.run(ctx, ecn_text, persist=False)
             if not r1.ok:
@@ -162,6 +167,51 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
 
             candidates = list(r3.payload.get("candidates", []))
             evidenced = [c for c in candidates if str(c.get("evidence_file") or "") and str(c.get("evidence_page") or "")]
+
+            # ---- A4 只读预检：清单合规（依据 + 必列两类）+ 人工确认闸门 ----
+            # 与 backend/app/rules.py:assert_submit_rules 同口径的纯内存判断，不写库。
+            types_present = {str(c.get("object_type") or "") for c in candidates}
+            lack = [t for t in ("BOM_NODE", "WORK_INSTRUCTION") if t not in types_present]
+            a4_pass = bool(evidenced) and not lack and len(evidenced) == len(candidates)
+            record(
+                ctx,
+                agent_id="A4",
+                task_judgement="接收带依据候选→校验每条依据(file+page)与必列两类→停人工确认闸门",
+                tool_choice="rules.py:assert_submit_rules（只读预检，等价口径；不调 impact_item_write）",
+                call_args={"candidate_count": len(candidates), "evidenced_count": len(evidenced)},
+                call_result={
+                    "依据齐全": len(evidenced) == len(candidates),
+                    "必列类型缺失": lack,
+                    "提交规则预检通过": a4_pass,
+                },
+                writes=[],  # 预览零写入
+                failure_handling="未确认默认拒绝（HumanGate），绝不提交会签、绝不推进状态",
+                llm_mode="not_used",
+            )
+
+            # ---- A5 只读预检：四方会签顺序 + 安全件质量签 + 人工发布闸门 ----
+            # 展示智能体会如何核对签字人与发布条件；纯判断，不写 signoff/change_log。
+            four = ["ENGINEER", "QUALITY", "PURCHASE", "WORKSHOP"]
+            safety_ok = True  # 预览没有真实签字可核，安全件在此仅提示"须质量本人签"，不判定通过
+            record(
+                ctx,
+                agent_id="A5",
+                task_judgement="校验四方会签(按序、本人签)→安全件质量本人签硬校验→台账→人工发布闸门",
+                tool_choice="rules.py:assert_quality_sign_for_logged（只读预检）+ 会签顺序/发布闸门口径",
+                call_args={"signoff_order": four, "safety_flag": int(safety_flag), "publish": False},
+                call_result={
+                    "会签顺序": four,
+                    "签字人必须本人": True,
+                    "管理员不得代签": True,
+                    "安全件须质量本人签": bool(safety_flag),
+                    "安全件质量签可判定": False,  # 预览无真实签字，只给口径不判通过
+                    "人工发布闸门": "publish=False → 停在 logged，绝不自动发布",
+                },
+                writes=[],  # 预览零写入
+                failure_handling="缺签/假签不进 logged；发布必须真人显式触发且为真实 sys_user",
+                llm_mode="not_used",
+            )
+
             return {
                 "ok": True,
                 "ecn_no": r1.payload.get("ecn_no"),
@@ -181,6 +231,8 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
                     for c in evidenced[:30]
                 ],
                 "tool_calls": r3.payload.get("tool_calls", []),
+                "a4_precheck_pass": a4_pass,  # 提交会签规则只读预检结果
+                "a5_gate": "停在人工确认闸门；签字与发布由页面人工完成（红线）",
                 "runlog_records": logger.record_count,
                 # 逐条运行记录：任务判断→工具选择→调用参数→返回结果→写操作→失败处理，
                 # 供界面现场展示"智能体怎么一步步干活"，答辩时可见而非只存在文件里。
@@ -197,7 +249,7 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True) -> dict[str, Any]:
                     }
                     for rec in logger.records
                 ],
-                "note": "只读预核对：A1 以 persist=False 运行，未写入任何业务表，未提交会签，未发布；结果仅供人工核对参考",
+                "note": "只读预核对：A1–A3 真实召回、A4/A5 为规则预检（不写库），五步均可看；签字与发布仍由页面人工完成，未提交会签、未发布",
             }
         finally:
             db.close()
