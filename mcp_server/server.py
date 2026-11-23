@@ -26,12 +26,13 @@ from sqlalchemy.engine import Connection
 
 # 双模式导入：既支持 `import mcp_server.server`，也支持脚本直接运行
 try:
-    from . import config, kg
+    from . import config, kg, rag_strategies
     from .corpus import docs_data
     from .embeddings import embed
 except ImportError:  # uv run python mcp_server/server.py
     import config
     import kg
+    import rag_strategies
     from corpus import docs_data
     from embeddings import embed
 
@@ -317,7 +318,11 @@ def _doc_search(
             {"hits": [], "top_k": k, "returned": 0, "note": "向量库尚无语料，请先运行 ingest.py"},
             "无命中",
         )
-    qvec = embed(query)  # 离线确定性向量，不调用任何模型
+    # AdvanceRAG：开关在 embed 之前读取，供「检索前 / 检索中 / 检索后 / 进阶」四阶段共用。
+    # 默认无策略时 enabled=[]，expanded_query 原样返回 query，后续分支与改造前完全一致。
+    enabled = rag_strategies.get_enabled()
+    embed_input = rag_strategies.expanded_query(query, enabled)
+    qvec = embed(embed_input)  # 离线确定性向量，不调用任何模型
 
     def _run(where: dict[str, str] | None) -> list[dict[str, Any]]:
         res = col.query(
@@ -357,9 +362,25 @@ def _doc_search(
             if len(hits) >= k:
                 break
 
+    # 检索中：hybrid_lexical 在召回完成后、回链与最终排序前融合字面词项分，
+    # 让融合分真正参与本次召回的排序/截断（而非只在末尾做排序偏置）；
+    # 图谱补位命中 score=0，_with_score 不会改写它，补位语义保持不变。
+    if enabled:
+        hits = rag_strategies.apply_retrieval_stage(hits, enabled)
+
     # 回链校验 + 按相似度降序截断（图谱命中 score=0 排最后，仅作补位）
     hits = _linkable(conn, hits)
-    hits.sort(key=lambda h: h["score"], reverse=True)
+    # 检索后 / 进阶：rule_rerank + kg_boost 按启用顺序重排；kg_boost 只用内部偏置调
+    # 次序，score=0 的补位语义不变，排序后剔除内部字段，对外 hit 结构不变；
+    # file_name/page/chunk_id 始终不被改写。默认关闭时走原排序分支，逐字节一致。
+    if enabled:
+        hits = rag_strategies.apply_rank_stage(hits, enabled)
+        hits.sort(
+            key=lambda h: h["score"] + rag_strategies.rank_boost(h), reverse=True
+        )
+        hits = rag_strategies.strip_internal(hits)
+    else:
+        hits.sort(key=lambda h: h["score"], reverse=True)
     hits = hits[:k]
     return config.ok(
         {
@@ -367,6 +388,7 @@ def _doc_search(
             "top_k": k,
             "returned": len(hits),
             "kg_added": kg_added,  # 本次由知识图谱补入的条数，便于评估召回贡献
+            "enabled_strategies": enabled,  # 新增：本次实际生效的策略列表
         },
         "RAG 检索完成（每条带 file_name + page）",
     )

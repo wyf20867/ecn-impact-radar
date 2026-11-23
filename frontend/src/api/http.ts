@@ -29,14 +29,16 @@ function buildUrl(path: string, params?: RequestOptions['params']): string {
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, params, skipAuthRedirect = false } = options
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  // multipart 不能手动设置 Content-Type（浏览器需自带 boundary），也不能 JSON.stringify。
+  const isForm = typeof FormData !== 'undefined' && body instanceof FormData
+  const headers: Record<string, string> = isForm ? {} : { 'Content-Type': 'application/json' }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
 
   const response = await fetch(buildUrl(path, params), {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body !== undefined ? (isForm ? body : JSON.stringify(body)) : undefined,
   })
 
   let payload: Resp<T>

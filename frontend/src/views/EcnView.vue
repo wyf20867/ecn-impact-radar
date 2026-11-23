@@ -123,41 +123,131 @@
     </el-dialog>
 
     <!-- 智能体预核对：只读跑 A1–A5 五步判断，展示提交会签前的智能体建议 -->
-    <el-dialog v-model="previewVisible" title="智能体预核对（只读）" width="760px">
+    <el-dialog v-model="previewVisible" title="智能体预核对（只读）" width="820px"
+      :close-on-click-modal="false" @close="onPreviewClose">
       <el-alert type="info" :closable="false" show-icon
-        title="只读预览：A1 要点解析 → A2 BOM 邻域 → A3 依据检索 → A4 清单合规预检 → A5 会签/发布闸门；A1–A3 真实召回、A4/A5 规则预检，不写库、不提交会签、不发布。"
+        title="只读预览：先确定性路由分流并生成执行计划，再跑 A1 要点解析 → A2 BOM 邻域 → A3 依据检索 → A4 清单合规预检 → A5 会签/发布闸门；A1–A3 真实召回、A4/A5 规则预检，不写库、不提交会签、不发布。"
         style="margin-bottom: 14px" />
       <el-input v-model="previewText" type="textarea" :rows="3"
         placeholder="输入变更描述，如：B1-CAL-4821 版本 A，密封圈扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书" />
-      <div style="margin-top: 10px">
+      <div class="preview-controls">
+        <span class="preview-ctrl-label">执行模式</span>
+        <el-select v-model="previewMode" style="width: 180px">
+          <el-option v-for="m in MODE_OPTIONS" :key="m.value" :label="m.label" :value="m.value" />
+        </el-select>
         <el-button type="primary" :loading="previewing" @click="runPreview">开始预核对</el-button>
+        <span class="preview-ctrl-hint">模式只影响检索侧重与展示，不改变 A1–A5 业务链</span>
       </div>
+
       <div v-if="previewResult" style="margin-top: 16px">
-        <div class="preview-summary">
+        <!-- 路由决策卡：先规划 -->
+        <div v-if="previewResult.route" class="panel route-panel">
+          <div class="section-title">路由决策 <small>确定性关键词分流 · 不调用模型选工具</small></div>
+          <div class="meta-grid">
+            <div class="meta-item">
+              <div class="meta-label">模式</div>
+              <div class="meta-value is-strong">
+                {{ previewResult.route.label }}
+                <span class="mono muted">({{ previewResult.route.mode }})</span>
+              </div>
+            </div>
+            <div class="meta-item">
+              <div class="meta-label">建议工具数</div>
+              <div class="meta-value">{{ previewResult.route.tools?.length ?? 0 }} 项</div>
+            </div>
+            <div class="meta-item is-wide">
+              <div class="meta-label">判定理由</div>
+              <div class="meta-value is-dim">{{ previewResult.route.reason }}</div>
+            </div>
+            <div class="meta-item is-wide">
+              <div class="meta-label">命中信号</div>
+              <div class="meta-value">
+                <span v-if="previewResult.route.signals?.length" class="tag-group">
+                  <span v-for="s in previewResult.route.signals" :key="s" class="chip"><span class="dot primary" />{{ s }}</span>
+                </span>
+                <span v-else class="muted">无（按默认模式处理）</span>
+              </div>
+            </div>
+            <div class="meta-item is-wide">
+              <div class="meta-label">建议工具</div>
+              <div class="meta-value">
+                <span class="tag-group">
+                  <span v-for="t in previewResult.route.tools" :key="t" class="chip"><span class="dot info" />{{ t }}</span>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 执行计划：步号 / 智能体 / 动作 / 依赖 -->
+        <div v-if="previewResult.plan?.length" class="panel plan-panel">
+          <div class="section-title">
+            执行计划
+            <small>共 {{ previewResult.steps ?? previewResult.plan.length }} 步 · 先规划再执行（规则生成，不改执行顺序）</small>
+          </div>
+          <el-table :data="previewResult.plan" size="small">
+            <el-table-column prop="step" label="步号" width="60" />
+            <el-table-column prop="agent" label="智能体" width="80" />
+            <el-table-column prop="action" label="动作" min-width="300" show-overflow-tooltip />
+            <el-table-column label="依赖" width="100">
+              <template #default="{ row }">
+                {{ row.depends_on?.length ? row.depends_on.map((n: number) => '#' + n).join('、') : '—' }}
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <!-- 原有召回与预检摘要：保留，不被问答/流式取代 -->
+        <div class="preview-summary" style="margin-top: 14px">
           <span>识别零件：<b class="mono">{{ previewResult.part_no || '—' }}</b></span>
           <span>版本：{{ previewResult.part_version || '—' }}</span>
           <span>召回候选：<b>{{ previewResult.candidate_count ?? 0 }}</b></span>
           <span>带依据：<b>{{ previewResult.evidenced_count ?? 0 }}</b></span>
+          <span>执行步数：<b>{{ previewResult.steps ?? 0 }}</b></span>
         </div>
         <div class="preview-summary" style="margin-top: 8px">
           <span>A4 清单预检：<b :style="{ color: previewResult.a4_precheck_pass ? 'var(--el-color-success)' : 'var(--el-color-danger)' }">{{ previewResult.a4_precheck_pass ? '通过' : '未通过' }}</b></span>
           <span>A5 闸门：<b>{{ previewResult.a5_gate || '—' }}</b></span>
+          <span>工具清单：<b class="mono">{{ formatInventory(previewResult.tool_inventory) }}</b></span>
         </div>
-        <el-collapse style="margin-top: 12px">
-          <el-collapse-item :title="`智能体运行过程（${previewResult.runlog?.length ?? 0} 条：A1 解析 → A2 BOM → A3 依据 → A4 清单预检 → A5 闸门）`" name="runlog">
-            <el-table :data="previewResult.runlog || []" size="small" max-height="240">
-              <el-table-column prop="agent_id" label="智能体" width="72" />
-              <el-table-column prop="任务判断" label="任务判断" min-width="180" show-overflow-tooltip />
-              <el-table-column prop="工具选择" label="工具选择" min-width="180" show-overflow-tooltip />
-              <el-table-column label="写操作" min-width="140" show-overflow-tooltip>
-                <template #default="{ row }">
-                  {{ Array.isArray(row.写操作) ? row.写操作.join('；') : (row.写操作 || '无（只读）') }}
-                </template>
-              </el-table-column>
-            </el-table>
-            <div class="preview-note">每条记录含：任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理；完整 JSONL 见 docs/reports/d4_demo_run.jsonl。</div>
-          </el-collapse-item>
-        </el-collapse>
+
+        <!-- 运行记录：完整 6 段，可展开；首条 ROUTER 高亮；SSE 逐段出现 -->
+        <div class="panel runlog-panel">
+          <div class="section-title">
+            运行记录
+            <small>共 {{ expectedRunlog || (previewResult.runlog?.length ?? 0) }} 条 · 任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理</small>
+          </div>
+          <div v-if="streaming" class="stream-indicator">
+            <span class="stream-dot" />
+            逐段输出中（{{ previewResult.runlog?.length ?? 0 }} / {{ expectedRunlog }}）…
+          </div>
+          <div v-else-if="streamDone" class="stream-done">运行记录已全部输出</div>
+          <el-collapse v-if="previewResult.runlog?.length" v-model="runlogOpen" class="runlog-collapse">
+            <el-collapse-item
+              v-for="rec in previewResult.runlog" :key="rec.seq" :name="rec.seq"
+              :class="{ 'is-router': rec.agent_id === 'ROUTER' }"
+              class="runlog-item"
+            >
+              <template #title>
+                <div class="rl-title">
+                  <span class="rl-seq">#{{ rec.seq }}</span>
+                  <span class="rl-agent">{{ rec.agent_id }}</span>
+                  <span class="rl-brief">{{ rec.任务判断 }}</span>
+                  <span class="rl-expand">展开 6 段详情 →</span>
+                </div>
+              </template>
+              <div class="kv"><span class="kv-k">任务判断</span><span class="kv-v">{{ rec.任务判断 }}</span></div>
+              <div class="kv"><span class="kv-k">工具选择</span><span class="kv-v">{{ rec.工具选择 }}</span></div>
+              <div class="kv"><span class="kv-k">调用参数</span><span class="kv-v is-mono">{{ fmtValue(rec.调用参数) }}</span></div>
+              <div class="kv"><span class="kv-k">返回结果</span><span class="kv-v is-mono">{{ fmtValue(rec.返回结果) }}</span></div>
+              <div class="kv"><span class="kv-k">写操作</span><span class="kv-v">{{ fmtWrites(rec.写操作) }}</span></div>
+              <div class="kv"><span class="kv-k">失败处理</span><span class="kv-v is-dim">{{ rec.失败处理 }}</span></div>
+            </el-collapse-item>
+          </el-collapse>
+          <div v-else class="empty">运行记录输出中…</div>
+          <div class="preview-note">完整 JSONL 落点：<span class="mono">{{ previewResult.runlog_path || '—' }}</span></div>
+        </div>
+
         <div class="preview-summary" style="margin-top: 12px">召回候选明细：</div>
         <el-table :data="previewResult.candidates || []" size="small" max-height="280" style="margin-top: 10px">
           <el-table-column prop="object_type" label="类型" width="130" />
@@ -173,7 +263,7 @@
         <div class="preview-note">{{ previewResult.note }}</div>
       </div>
       <template #footer>
-        <el-button @click="previewVisible = false">关闭</el-button>
+        <el-button @click="onPreviewClose">关闭</el-button>
       </template>
     </el-dialog>
   </div>
@@ -189,7 +279,7 @@ import { authState } from '@/stores/auth'
 import { logAction } from '@/stores/userAudit'
 import { useCompact } from '@/composables/useCompact'
 import { STATUS_OPTIONS, statusLabel, statusTagType, formatTime, creatorName, roleLabel } from '@/labels'
-import type { Ecn, EcnCreatePayload, EcnUpdatePayload } from '@/types'
+import type { AgentMode, Ecn, EcnCreatePayload, EcnUpdatePayload, PreviewResult } from '@/types'
 
 const router = useRouter()
 // 窄屏隐藏「建单」列，避免固定操作列遮挡相邻列
@@ -206,30 +296,59 @@ const filters = reactive<{ part_no: string; status: string }>({ part_no: '', sta
 const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
 const currentRoleName = computed(() => roleLabel(authState.user?.role ?? ''))
 
-// 智能体预核对（只读）：结果类型与 /agent/preview 返回对齐
-interface PreviewResult {
-  ok: boolean
-  stage?: string
-  errors?: string[]
-  part_no?: string
-  part_version?: string
-  candidate_count?: number
-  evidenced_count?: number
-  candidates?: { object_type: string; object_ref: string; evidence_file: string; evidence_page: string; reason: string }[]
-  runlog?: { seq: number; agent_id: string; 任务判断: string; 工具选择: string; 调用参数: unknown; 返回结果: unknown; 写操作: unknown; 失败处理: string }[]
-  a4_precheck_pass?: boolean
-  a5_gate?: string
-  note?: string
-}
+// 智能体预核对（只读）：结果类型与 /agent/preview 返回对齐（统一在 types.ts）
+const MODE_OPTIONS: { value: AgentMode; label: string }[] = [
+  { value: 'auto', label: '自动识别' },
+  { value: 'routine', label: '常规核对' },
+  { value: 'miss_scan', label: '漏项排查' },
+  { value: 'version_change', label: '换版核对' },
+]
 const previewVisible = ref(false)
 const previewing = ref(false)
 const previewText = ref('')
+const previewMode = ref<AgentMode>('auto')
 const previewResult = ref<PreviewResult | null>(null)
+// 流式输出状态：先拿 route/plan（规划），再逐段追加 runlog（执行）
+const streaming = ref(false)
+const streamDone = ref(false)
+const expectedRunlog = ref(0)
+const runlogOpen = ref<(string | number)[]>([1])
+let streamAbort: AbortController | null = null
+let streamCancelled = false
+
+function fmtValue(v: unknown): string {
+  if (v === null || v === undefined) return '—'
+  if (typeof v === 'string') return v
+  try {
+    return JSON.stringify(v)
+  } catch {
+    return String(v)
+  }
+}
+function fmtWrites(v: unknown): string {
+  if (Array.isArray(v)) return v.length ? v.join('；') : '无（只读，未写库）'
+  if (v === null || v === undefined || v === '') return '无（只读，未写库）'
+  return fmtValue(v)
+}
+function formatInventory(inv?: Record<string, number>): string {
+  if (!inv || !Object.keys(inv).length) return '—'
+  return Object.entries(inv).map(([k, n]) => `${k}×${n}`).join('，')
+}
 
 function openPreview(): void {
   previewResult.value = null
+  previewMode.value = 'auto'
   previewText.value = 'B1-CAL-4821 版本 A，密封圈扭矩由 25N·m 调整为 30N·m，需同步修订作业指导书'
   previewVisible.value = true
+}
+
+function onPreviewClose(): void {
+  // 关闭弹窗即停止未完成的 SSE 推送，避免后台继续追加
+  streamCancelled = true
+  streamAbort?.abort()
+  streamAbort = null
+  streaming.value = false
+  previewVisible.value = false
 }
 
 async function runPreview(): Promise<void> {
@@ -237,17 +356,59 @@ async function runPreview(): Promise<void> {
     ElMessage.warning('变更描述至少 4 个字')
     return
   }
+  streamAbort?.abort()
+  streamCancelled = false
+  const controller = new AbortController()
+  streamAbort = controller
   previewing.value = true
+  streaming.value = true
+  streamDone.value = false
+  expectedRunlog.value = 0
+  runlogOpen.value = [1]
+  const text = previewText.value.trim()
+  const mode = previewMode.value
+  let base: PreviewResult | null = null
   try {
-    const data = await api.previewAgents(previewText.value.trim())
-    previewResult.value = data
-    logAction('智能体预核对', '预核对', previewText.value.slice(0, 40),
-      `只读召回 ${data.candidate_count ?? 0} 条候选（未写库）`, authState.user?.username ?? 'unknown')
-    if (!data.ok) ElMessage.warning(`预核对在 ${data.stage ?? '?'} 阶段停止：${data.errors?.join('；') ?? ''}`)
+    // 阶段①：规划 —— /agent/preview 拿 route/plan/steps/工具清单与完整结果（兜底用）
+    base = await api.previewAgents(text, mode)
+    if (streamCancelled) return
+    // runlog 先置空，由 SSE 逐段追加；失败时再回填 base.runlog
+    previewResult.value = { ...base, runlog: [] }
+    expectedRunlog.value = base.runlog?.length ?? base.plan?.length ?? 0
+    logAction('智能体预核对', '预核对', text.slice(0, 40),
+      `模式 ${mode}；只读召回 ${base.candidate_count ?? 0} 条候选（未写库）`, authState.user?.username ?? 'unknown')
+    if (!base.ok) ElMessage.warning(`预核对在 ${base.stage ?? '?'} 阶段停止：${base.errors?.join('；') ?? ''}`)
+
+    // 阶段②：执行展示 —— SSE 逐条追加 runlog，形成"逐段输出"效果
+    await api.previewStream({
+      text,
+      mode,
+      signal: controller.signal,
+      onRecord: (rec) => {
+        if (streamCancelled) return
+        if (previewResult.value) {
+          previewResult.value.runlog = [...(previewResult.value.runlog ?? []), rec]
+        }
+      },
+      onDone: () => { streamDone.value = true },
+    })
+    if (streamCancelled) return
+    streamDone.value = true
   } catch (e) {
-    ElMessage.error(`预核对失败：${e instanceof Error ? e.message : String(e)}`)
+    if (!streamCancelled) {
+      // 兜底：SSE 不可用时，用 /agent/preview 已拿到的完整 runlog 一次展示
+      if (base && previewResult.value && !previewResult.value.runlog?.length) {
+        previewResult.value.runlog = base.runlog ?? []
+      }
+      streamDone.value = true
+      ElMessage.warning(`逐段输出不可用，已一次性展示完整运行记录：${e instanceof Error ? e.message : String(e)}`)
+    }
   } finally {
-    previewing.value = false
+    if (!streamCancelled) {
+      previewing.value = false
+      streaming.value = false
+      if (streamAbort === controller) streamAbort = null
+    }
   }
 }
 
@@ -420,4 +581,34 @@ function goImpact(id: number): void {
   display: flex; flex-wrap: wrap; gap: 18px; font-size: 12.5px; color: var(--text-2);
 }
 .preview-note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* ---- 预核对增强：模式选择 / 路由 / 计划 / 逐段运行记录 ---- */
+.preview-controls { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+.preview-ctrl-label { font-size: 12.5px; color: var(--text-2); }
+.preview-ctrl-hint { font-size: 11.5px; color: var(--muted); }
+.route-panel, .plan-panel { margin-bottom: 14px; }
+.route-panel .chip { font-size: 11.5px; }
+.runlog-panel { margin-top: 14px; }
+.stream-indicator {
+  display: flex; align-items: center; gap: 8px;
+  margin-bottom: 10px; font-size: 12.5px; color: var(--brand-dark);
+}
+.stream-dot {
+  width: 8px; height: 8px; border-radius: 50%; background: var(--brand);
+  animation: pulse 0.9s ease-in-out infinite;
+}
+@keyframes pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.15); } }
+.stream-done { margin-bottom: 10px; font-size: 12px; color: var(--success); }
+.runlog-collapse :deep(.el-collapse-item__header) { height: auto; min-height: 38px; line-height: 1.5; padding: 6px 0; }
+.rl-title { display: flex; align-items: center; gap: 10px; width: 100%; padding-right: 8px; font-size: 12.5px; }
+.rl-seq { flex: none; font-family: "JetBrains Mono", Consolas, monospace; color: var(--muted); font-size: 11.5px; }
+.rl-agent { flex: none; font-weight: 600; color: var(--text); min-width: 52px; }
+.rl-brief { flex: 1; min-width: 0; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rl-expand { flex: none; font-size: 11px; color: var(--muted); }
+.runlog-item { animation: slide-in 0.22s ease-out; }
+.runlog-item.is-router :deep(.el-collapse-item__header) {
+  background: var(--brand-soft); border-radius: 6px; padding-left: 8px;
+}
+.runlog-item.is-router .rl-agent { color: var(--brand-dark); }
+@keyframes slide-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
 </style>

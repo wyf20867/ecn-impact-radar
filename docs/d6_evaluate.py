@@ -14,6 +14,9 @@
     uv run python docs/d6_evaluate.py                # 全部三部分
     uv run python docs/d6_evaluate.py --rag-only     # 只跑 A（不写库）
     uv run python docs/d6_evaluate.py --keep-data    # B 部分测后不清理（调试用）
+    uv run python docs/d6_evaluate.py --export-set PATH  # 导出 GT_BOM_NODES/GT_DOCS/RAG_CASES 后退出
+    uv run python docs/d6_evaluate.py --import-set PATH  # 从 JSON 覆盖上述常量后正常跑评估
+    uv run python docs/d6_evaluate.py --compare-export PATH  # 空策略/全策略两轮评估对比 JSON 后退出
 
 诚实口径：语料为内联固定模拟文本、向量是离线字符 bigram 哈希（无语义泛化）、
 BOM 为只读 PLM 导出快照模拟。召回数字只代表「本复现环境」能力，不代表生产语义检索水平；
@@ -35,6 +38,7 @@ sys.path.insert(0, str(ROOT))
 
 from agent.base import ChangeLog, Ecn, ImpactItem, make_db  # noqa: E402
 from agent.mcp_client import build_connection, list_of, unwrap  # noqa: E402
+from mcp_server import rag_strategies  # noqa: E402
 
 # ---------------------------------------------------------------------------
 # Ground truth（专家口径）：ECN 场景 =「B1-CAL-4821 密封圈材质变更，WI A→B 换版」
@@ -82,6 +86,97 @@ RAG_CASES: list[dict[str, str]] = [
 ]
 
 RESULT_PATH = ROOT / "docs" / "reports" / "d6_eval_result.json"
+
+
+# ---------------------------------------------------------------------------
+# 评估集导入 / 导出（默认无参数时常量与指标口径完全不变）
+# ---------------------------------------------------------------------------
+def export_set(path: Path) -> None:
+    """把三份 ground truth 常量写成 JSON，便于离线维护 / A/B 复用。"""
+    payload: dict[str, Any] = {
+        "GT_BOM_NODES": GT_BOM_NODES,
+        "GT_DOCS": GT_DOCS,
+        "RAG_CASES": RAG_CASES,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"评估集已导出到 {path}")
+
+
+def import_set(path: Path) -> None:
+    """从 JSON 覆盖三份 ground truth 常量；缺字段 / 非列表直接报错，不静默降级。"""
+    global GT_BOM_NODES, GT_DOCS, RAG_CASES
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    keys = ("GT_BOM_NODES", "GT_DOCS", "RAG_CASES")
+    for key in keys:
+        if not isinstance(payload.get(key), list):
+            raise ValueError(f"评估集缺少列表字段 {key}")
+    GT_BOM_NODES = payload["GT_BOM_NODES"]
+    GT_DOCS = payload["GT_DOCS"]
+    RAG_CASES = payload["RAG_CASES"]
+    print(
+        f"评估集已导入 {path}：BOM {len(GT_BOM_NODES)} / 文档 {len(GT_DOCS)} / query {len(RAG_CASES)}"
+    )
+
+
+def compare_export(path: Path) -> None:
+    """跑「空策略 / 全策略」两轮评估并导出对比 JSON。
+
+    两轮都复用现有 A/B 评估函数与指标口径（recall@5、页码精确率、BOM/文档召回、
+    边界命中），不做任何新口径计算；try/finally 保证开关恢复到调用前状态，不污染
+    后续评估。开关经运行期状态文件同步 MCP 子进程，因此两轮都走真实检索。
+    """
+    all_ids = [str(s["id"]) for s in rag_strategies.STRATEGIES]
+    original = rag_strategies.get_enabled()
+    rounds: list[dict[str, Any]] = []
+    try:
+        for name, ids in (("baseline", []), ("all", all_ids)):
+            rag_strategies.set_enabled(ids)
+            active = rag_strategies.get_enabled()
+            print(f"\n== 对比轮次 {name}（enabled={active}）==")
+            rag = asyncio.run(eval_rag())
+            e2e = eval_endtoend(keep_data=False)
+            rounds.append(
+                {
+                    "name": name,
+                    "enabled": active,
+                    "metrics": {
+                        "recall_at_5": rag["recall_at_5"],
+                        "page_exact_rate": rag["page_exact_rate"],
+                        "hit_count": rag["hit_count"],
+                        "page_ok_count": rag["page_ok_count"],
+                        "total": rag["total"],
+                        "bom_recall": e2e["bom_recall"],
+                        "doc_recall": e2e["doc_recall"],
+                        "bom_hit": e2e["bom_hit"],
+                        "doc_hit": e2e["doc_hit"],
+                        "boundary_recall": e2e["boundary_recall"],
+                    },
+                    "rag": rag,
+                    "end_to_end": e2e,
+                }
+            )
+            print(
+                f'  recall@5={rag["recall_at_5"]:.0%}（{rag["hit_count"]}/{rag["total"]}）；'
+                f'页码精确={rag["page_exact_rate"]:.0%}；'
+                f'BOM={e2e["bom_recall"]:.0%}；文档={e2e["doc_recall"]:.0%}；'
+                f'边界={e2e["boundary_recall"]}'
+            )
+    finally:
+        rag_strategies.set_enabled(original)
+
+    payload: dict[str, Any] = {
+        "generated_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "note": (
+            "两轮均复用 D6 现有 A/B 评估口径；baseline=空策略（与改造前逐字节一致），"
+            "all=四层策略全开；开关在 try/finally 中恢复，不改变默认行为。"
+        ),
+        "strategy_layers": rag_strategies.describe_layers(),
+        "rounds": rounds,
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"\n策略对比 JSON 已导出到 {path}（开关已恢复为 {original}）")
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +367,31 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="D6 召回率与辅助指标评估")
     parser.add_argument("--rag-only", action="store_true", help="只跑 A 部分（不写库）")
     parser.add_argument("--keep-data", action="store_true", help="B 部分测后不清理评估数据")
+    parser.add_argument("--export-set", type=Path, default=None, help="导出评估集 JSON 后退出")
+    parser.add_argument("--import-set", type=Path, default=None, help="从 JSON 覆盖评估集后正常跑评估")
+    parser.add_argument(
+        "--compare-export", type=Path, default=None,
+        help="空策略/全策略两轮评估后导出对比 JSON 并退出（默认无参数行为不变）",
+    )
     args = parser.parse_args()
+
+    # 导入导出优先于评估流程；无参数时三份常量保持原样，结果与报告路径不变。
+    if args.export_set is not None:
+        export_set(args.export_set)
+        return 0
+    if args.import_set is not None:
+        try:
+            import_set(args.import_set)
+        except (OSError, ValueError) as exc:
+            print(f"评估集导入失败：{exc}", file=sys.stderr)
+            return 1
+    if args.compare_export is not None:
+        try:
+            compare_export(args.compare_export)
+        except (OSError, ValueError, RuntimeError) as exc:
+            print(f"策略对比导出失败：{exc}", file=sys.stderr)
+            return 1
+        return 0
 
     report: dict[str, Any] = {"generated_at": time.strftime("%Y-%m-%d %H:%M:%S")}
 

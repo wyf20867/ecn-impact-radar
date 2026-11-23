@@ -176,9 +176,11 @@
       </template>
     </el-dialog>
 
-    <!-- 依据回链抽屉：显示该行 evidence_file + page，检索命中 → 预览原文 → 人工回填依据 -->
-    <el-drawer v-model="drawerVisible" title="依据回链 · 本地复现用模拟数据" size="54%">
+    <!-- 依据回链抽屉：原有回链流程 + 检索策略实验 + 辅助问答（页签，不新增页面） -->
+    <el-drawer v-model="drawerVisible" title="依据回链 · 本地复现用模拟数据" size="58%" @open="onDrawerOpen" @close="onDrawerClose">
       <template v-if="currentRow">
+        <el-tabs v-model="drawerTab" class="rag-tabs" @tab-change="onDrawerTabChange">
+          <el-tab-pane label="依据回链" name="evidence">
         <div class="panel drawer-panel">
           <div class="section-title">
             当前影响项
@@ -275,6 +277,328 @@
             </el-button>
           </div>
         </div>
+          </el-tab-pane>
+
+          <!-- 页签②：RAG 检索策略 + A/B 对比 + 切块预览（辅助实验，不改变清单） -->
+          <el-tab-pane label="检索策略与实验" name="strategy">
+            <div class="panel">
+              <div class="section-title">
+                RAG 检索策略
+                <small>进程内生效，重启后按环境配置恢复</small>
+              </div>
+              <div class="meta-grid" style="margin-bottom: 12px">
+                <div class="meta-item is-wide">
+                  <div class="meta-label">当前启用</div>
+                  <div class="meta-value">
+                    <span v-if="strategies.enabled?.length" class="tag-group">
+                      <span v-for="id in strategies.enabled" :key="id" class="chip"><span class="dot success" />{{ strategyLabel(id) }}</span>
+                    </span>
+                    <span v-else class="muted">未启用任何策略（基线检索）</span>
+                  </div>
+                </div>
+              </div>
+              <template v-if="isAdmin">
+                <el-checkbox-group v-model="strategyEnabled" class="strategy-checks">
+                  <el-checkbox v-for="s in strategies.available" :key="s.id" :value="s.id">
+                    <span class="st-name">{{ s.label }}</span>
+                    <span class="st-desc">{{ s.desc }}</span>
+                  </el-checkbox>
+                </el-checkbox-group>
+                <div class="strategy-foot">
+                  <el-button type="primary" size="small" :loading="strategySaving" @click="saveStrategies">保存策略</el-button>
+                  <span class="tip">{{ strategyMessage || '勾选后点保存；切换会影响后续 A/B 对比的「开启」一侧。' }}</span>
+                </div>
+              </template>
+              <div v-else class="strategy-readonly">
+                <div v-for="s in strategies.available" :key="s.id" class="strategy-row">
+                  <el-tag size="small" :type="strategies.enabled?.includes(s.id) ? 'success' : 'info'">
+                    {{ strategies.enabled?.includes(s.id) ? '已启用' : '未启用' }}
+                  </el-tag>
+                  <span class="st-name">{{ s.label }}</span>
+                  <span class="st-desc">{{ s.desc }}</span>
+                </div>
+                <div class="tip">策略切换仅管理员可操作，此处只读展示。</div>
+              </div>
+              <div v-if="strategies.modules?.length" class="module-line">
+                <span class="meta-label">管线模块：</span>
+                <span v-for="m in strategies.modules" :key="m.id" class="chip">
+                  <span class="dot" :class="m.enabled ? 'success' : 'info'" />{{ m.label }}
+                </span>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="section-title">
+                同题 A/B 对比
+                <small>同一 query 关闭 / 开启策略各检索一次</small>
+              </div>
+              <div class="toolbar ab-toolbar">
+                <el-input v-model="abQuery" style="width: 280px" placeholder="输入检索问题，如：密封圈扭矩" @keyup.enter="runAb">
+                  <template #prefix><el-icon><Search /></el-icon></template>
+                </el-input>
+                <span class="tip">条数</span>
+                <el-input-number v-model="abTopK" :min="1" :max="30" size="small" controls-position="right" style="width: 104px" />
+                <el-button type="primary" :loading="abLoading" @click="runAb">开始对比</el-button>
+              </div>
+              <div v-if="abResult" class="ab-result">
+                <div class="ab-delta" :class="abDeltaClass">{{ abDeltaText }}</div>
+                <div class="grid grid-2 ab-cols">
+                  <div class="ab-col ab-before">
+                    <div class="ab-col-head">
+                      <span class="ab-badge is-off">关</span>
+                      <b>基线（关闭策略）</b>
+                      <span class="ab-count">{{ abResult.before.returned }} 条</span>
+                    </div>
+                    <div class="ab-answer">
+                      <div class="ab-answer-label">回答（engineer 模板按本侧依据拼装）</div>
+                      <div class="ab-answer-text">{{ abResult.before.answer || '—' }}</div>
+                    </div>
+                    <div v-if="abResult.before.items?.length" class="ab-list">
+                      <div v-for="(it, i) in abResult.before.items" :key="'b' + i" class="ab-item">
+                        <div class="ab-item-title">{{ it.title || it.file_name }}</div>
+                        <div class="ab-item-meta mono">{{ it.file_name }} · 第 {{ it.page }} 页 · <span class="score">{{ Number(it.score).toFixed(3) }}</span></div>
+                      </div>
+                    </div>
+                    <div v-else class="ab-empty">无命中</div>
+                  </div>
+                  <div class="ab-col ab-after">
+                    <div class="ab-col-head">
+                      <span class="ab-badge is-on">开</span>
+                      <b>启用策略</b>
+                      <span class="ab-count">{{ abResult.after.returned }} 条</span>
+                    </div>
+                    <div class="ab-answer">
+                      <div class="ab-answer-label">回答（engineer 模板按本侧依据拼装）</div>
+                      <div class="ab-answer-text">{{ abResult.after.answer || '—' }}</div>
+                    </div>
+                    <div v-if="abResult.after.items?.length" class="ab-list">
+                      <div v-for="(it, i) in abResult.after.items" :key="'a' + i" class="ab-item">
+                        <div class="ab-item-title">
+                          {{ it.title || it.file_name }}
+                          <el-tag v-if="isNewAfter(it)" size="small" type="success" effect="light">新增</el-tag>
+                        </div>
+                        <div class="ab-item-meta mono">{{ it.file_name }} · 第 {{ it.page }} 页 · <span class="score">{{ Number(it.score).toFixed(3) }}</span></div>
+                      </div>
+                    </div>
+                    <div v-else class="ab-empty">无命中</div>
+                  </div>
+                </div>
+                <div class="preview-note">{{ abResult.note }}</div>
+              </div>
+              <div v-else class="empty">输入问题并点击「开始对比」，查看策略开关对召回的影响。</div>
+            </div>
+
+            <div class="panel">
+              <div class="section-title">
+                切块预览
+                <small>只读预览，不写库 / 不写索引；每块保留原页码</small>
+              </div>
+              <div class="toolbar ab-toolbar">
+                <el-select v-model="chunkFile" filterable allow-create placeholder="选择或输入语料文件" style="width: 280px">
+                  <el-option v-for="f in docFileNames" :key="f" :label="f" :value="f" />
+                </el-select>
+                <span class="tip">块大小</span>
+                <el-input-number v-model="chunkSize" :min="0" :step="100" size="small" controls-position="right" style="width: 104px" />
+                <span class="tip">重叠</span>
+                <el-input-number v-model="chunkOverlap" :min="0" :step="20" size="small" controls-position="right" style="width: 96px" />
+                <el-button type="primary" :loading="chunkLoading" @click="runChunkPreview">预览切块</el-button>
+              </div>
+              <div v-if="chunkResult" class="chunk-result">
+                <div class="preview-summary">
+                  <span>文件：<b class="mono">{{ chunkResult.file_name }}</b></span>
+                  <span>切块数：<b>{{ chunkResult.chunks?.length ?? 0 }}</b></span>
+                  <span>块大小：<b>{{ chunkResult.chunk_size }}</b></span>
+                  <span>重叠：<b>{{ chunkResult.overlap }}</b></span>
+                </div>
+                <el-table :data="chunkResult.chunks || []" size="small" max-height="260" style="margin-top: 10px">
+                  <el-table-column prop="idx" label="块号" width="64" />
+                  <el-table-column prop="page" label="页码" width="72" />
+                  <el-table-column prop="text_len" label="长度" width="80" />
+                  <el-table-column prop="preview" label="预览文本" min-width="260" show-overflow-tooltip />
+                </el-table>
+                <div class="preview-note">{{ chunkResult.note }}</div>
+              </div>
+              <div v-else class="empty">选择语料文件后点击「预览切块」。</div>
+            </div>
+
+            <div class="panel">
+              <div class="section-title">
+                文档上传解析预览
+                <small>仅解析预览，不写库 / 不写索引</small>
+              </div>
+              <div class="toolbar upload-toolbar">
+                <el-upload
+                  :auto-upload="false"
+                  :show-file-list="false"
+                  :limit="1"
+                  accept=".txt,.md,.json"
+                  :before-upload="beforeUpload"
+                  :on-change="onUploadChange"
+                >
+                  <el-button size="small">选择文件</el-button>
+                </el-upload>
+                <span class="upload-file-name mono">
+                  {{ pendingFile?.name || '未选择文件（仅支持 .txt / .md / .json，≤2MB）' }}
+                </span>
+                <el-button size="small" type="primary" :loading="uploading" :disabled="!pendingFile" @click="doUpload">
+                  上传并预览
+                </el-button>
+              </div>
+              <div v-if="uploadResult" class="upload-result">
+                <div class="meta-grid upload-meta">
+                  <div class="meta-item">
+                    <div class="meta-label">文件名</div>
+                    <div class="meta-value is-mono">{{ uploadResult.file_name }}</div>
+                  </div>
+                  <div class="meta-item">
+                    <div class="meta-label">大小</div>
+                    <div class="meta-value">{{ formatSize(uploadResult.size_bytes) }}</div>
+                  </div>
+                  <div class="meta-item">
+                    <div class="meta-label">文档类型</div>
+                    <div class="meta-value">{{ uploadResult.doc_type }}</div>
+                  </div>
+                  <div class="meta-item">
+                    <div class="meta-label">页数</div>
+                    <div class="meta-value">{{ uploadResult.pages?.length ?? 0 }} 页</div>
+                  </div>
+                  <div class="meta-item is-wide">
+                    <div class="meta-label">支持格式</div>
+                    <div class="meta-value">{{ uploadResult.supported_formats?.join(' / ') }}</div>
+                  </div>
+                </div>
+                <div class="upload-preview-title">解析预览（前若干字）</div>
+                <pre class="upload-preview mono">{{ uploadResult.preview }}</pre>
+                <div v-if="uploadResult.pages?.length" class="upload-pages">
+                  <div v-for="(p, pi) in uploadResult.pages" :key="pi" class="upload-page">
+                    <span class="upload-page-no mono">第 {{ p.page }} 页</span>
+                    <span class="upload-page-text">{{ p.text.slice(0, 120) }}</span>
+                  </div>
+                </div>
+                <div class="soft-alert warning upload-warning">
+                  <span class="sa-ico">!</span>
+                  <span>仅解析预览，未入库；入库需管理员操作。{{ uploadResult.note }}</span>
+                </div>
+              </div>
+              <div v-else class="empty">选择 .txt / .md / .json 文件（≤2MB）后点击「上传并预览」。</div>
+            </div>
+          </el-tab-pane>
+
+          <!-- 页签③：多轮追问辅助区（不改变影响项清单） -->
+          <el-tab-pane label="辅助问答" name="chat">
+            <div class="soft-alert info">
+              <span class="sa-ico">i</span>
+              <span>
+                辅助问答，不改变影响项清单。回答只由本次检索到的依据拼装；
+                回填依据仍由「依据回链」页签中的「查看原文 → 用该命中回填依据」完成。
+                可切换流式逐字输出、自定义模板，并用「双模板对比」并列查看两种模板的回答。
+              </span>
+            </div>
+            <div class="chat-wrap">
+              <div ref="chatScrollRef" class="chat-log">
+                <div v-if="!chatMessages.length" class="empty">输入问题开始追问，例如：该零件的扭矩要求在哪个文件第几页？</div>
+                <div v-for="(m, i) in chatMessages" :key="i" class="chat-msg" :class="'is-' + m.role">
+                  <div class="chat-role">{{ m.role === 'user' ? '我' : '辅助问答' }}</div>
+                  <div class="chat-bubble">
+                    <div
+                      class="chat-text"
+                      :class="{ 'is-streaming': chatStreamMode && chatSending && m.role === 'assistant' && i === chatMessages.length - 1 }"
+                    >{{ m.content }}</div>
+                    <template v-if="m.role === 'assistant' && m.citations?.length">
+                      <div class="chat-citations">
+                        <div class="cit-head">依据出处（{{ m.citations.length }} 条，点击查看原文）</div>
+                        <button v-for="(c, ci) in m.citations" :key="ci" class="cit-item" @click="previewCitation(c)">
+                          <span class="cit-idx">[{{ ci + 1 }}]</span>
+                          <span class="cit-title">{{ c.title }}</span>
+                          <span class="cit-src mono">{{ c.file_name }} · 第 {{ c.page }} 页</span>
+                          <span class="cit-open">查看 →</span>
+                        </button>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <div class="chat-compose">
+                <div class="chat-tools">
+                  <span class="preview-ctrl-label">提示词模板</span>
+                  <el-select v-model="chatTemplate" size="small" style="width: 130px">
+                    <el-option label="工程模式" value="engineer" />
+                    <el-option label="审计模式" value="audit" />
+                    <el-option label="自定义模板" value="custom" />
+                  </el-select>
+                  <el-button link size="small" type="primary" :loading="compareLoading" @click="runChatCompare">双模板对比</el-button>
+                  <el-button link size="small" @click="chatMessages = []">清空对话</el-button>
+                  <span class="toolbar-spacer" />
+                  <span class="preview-ctrl-label">流式</span>
+                  <el-switch v-model="chatStreamMode" size="small" :disabled="chatSending" />
+                </div>
+                <div v-if="chatTemplate === 'custom'" class="custom-template">
+                  <div class="custom-template-label">自定义模板正文（留空回退工程模式；随 chat / chat-stream / chat-compare 一同发送）</div>
+                  <el-input v-model="chatTemplateText" type="textarea" :rows="3"
+                    placeholder="可使用 {query} 代表本轮问题、{citations} 代表已检索依据，例如：请依据 {citations} 回答 {query}" />
+                </div>
+                <el-input v-model="chatInput" type="textarea" :rows="2" :disabled="chatSending"
+                  placeholder="输入问题，按 Enter 发送（Shift + Enter 换行）"
+                  @keydown.enter.exact.prevent="sendChat" />
+                <div class="chat-compose-foot">
+                  <span class="tip">历史问题随请求发送，可连续追问{{ chatStreamMode ? '；流式逐字输出，可随时取消' : '' }}</span>
+                  <el-button v-if="chatSending && chatStreamMode" size="small" @click="cancelChatStream">取消生成</el-button>
+                  <el-button type="primary" size="small" :loading="chatSending" :disabled="!chatInput.trim()" @click="sendChat">发送</el-button>
+                </div>
+              </div>
+            </div>
+
+            <div class="panel compare-panel">
+              <div class="section-title">
+                双模板并列对比
+                <small>同一问题只检索一次，两模板共用同一批依据</small>
+              </div>
+              <div class="compare-query-hint">{{ compareQueryHint }}</div>
+              <div v-if="compareResult" class="compare-result">
+                <div class="compare-note" :class="compareResult.same_citations ? 'is-same' : 'is-diff'">
+                  {{ compareResult.same_citations ? '两侧引用依据完全相同' : '两侧引用依据存在差异' }}
+                  <span class="compare-note-q">· 问题：{{ compareResult.query }}</span>
+                </div>
+                <div class="grid grid-2 compare-cols">
+                  <div class="compare-col">
+                    <div class="compare-col-head">
+                      <span class="ab-badge is-on">工程</span>
+                      <b>工程模式{{ chatTemplate === 'custom' && chatTemplateText.trim() ? '（自定义）' : '' }}</b>
+                    </div>
+                    <div class="compare-answer">{{ compareResult.engineer.answer }}</div>
+                    <div class="chat-citations">
+                      <div class="cit-head">依据出处（{{ compareResult.engineer.citations?.length ?? 0 }} 条）</div>
+                      <button v-for="(c, ci) in compareResult.engineer.citations" :key="'ec' + ci" class="cit-item" @click="previewCitation(c)">
+                        <span class="cit-idx">[{{ ci + 1 }}]</span>
+                        <span class="cit-title">{{ c.title }}</span>
+                        <span class="cit-src mono">{{ c.file_name }} · 第 {{ c.page }} 页</span>
+                        <span class="cit-open">查看 →</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="compare-col">
+                    <div class="compare-col-head">
+                      <span class="ab-badge is-off">审计</span>
+                      <b>审计模式</b>
+                    </div>
+                    <div class="compare-answer">{{ compareResult.audit.answer }}</div>
+                    <div class="chat-citations">
+                      <div class="cit-head">依据出处（{{ compareResult.audit.citations?.length ?? 0 }} 条）</div>
+                      <button v-for="(c, ci) in compareResult.audit.citations" :key="'ac' + ci" class="cit-item" @click="previewCitation(c)">
+                        <span class="cit-idx">[{{ ci + 1 }}]</span>
+                        <span class="cit-title">{{ c.title }}</span>
+                        <span class="cit-src mono">{{ c.file_name }} · 第 {{ c.page }} 页</span>
+                        <span class="cit-open">查看 →</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="preview-note">{{ compareResult.note }}</div>
+              </div>
+              <div v-else class="empty">在上方输入问题后点击「双模板对比」，查看两种模板的回答与依据差异。</div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
       </template>
     </el-drawer>
 
@@ -299,7 +623,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { Aim, Check, Plus, Promotion, Search } from '@element-plus/icons-vue'
@@ -312,7 +636,9 @@ import {
   type TagType,
 } from '@/labels'
 import type {
-  Ecn, ImpactItem, ImpactItemCreatePayload, ImpactItemUpdatePayload, DocHit, DocPreviewData,
+  AbCompareData, AbHit, ChatCitation, ChatCompareData, ChatData, ChatMessage, ChatTemplate,
+  ChunksPreviewData, DocHit, DocPreviewData, Ecn, ImpactItem, ImpactItemCreatePayload,
+  ImpactItemUpdatePayload, StrategiesData, UploadResult,
 } from '@/types'
 
 const route = useRoute()
@@ -329,6 +655,8 @@ const itemPageSize = 10 // 每页固定 10 条，超过则分页
 const loading = ref(false)
 
 const isEngineer = computed(() => authState.user?.role === 'ENGINEER')
+// 检索策略切换仅管理员可操作（与 UsersView 角色判断口径一致），其余角色只读
+const isAdmin = computed(() => authState.user?.role === 'ADMIN')
 // 增删改与回填只在「草稿 + 工艺员」开放（后端 impact_items._assert_editable 同样约束）
 const canWrite = computed(() => isEngineer.value && currentEcn.value?.status === 'draft')
 const canSubmit = computed(() => isEngineer.value && currentEcn.value?.status === 'draft')
@@ -658,7 +986,10 @@ function clearPdf(): void {
   pdfOpen.value = false
   pdfLoading.value = false
 }
-onBeforeUnmount(clearPdf)
+onBeforeUnmount(() => {
+  clearPdf()
+  stopChatStream()
+})
 // 是否已触发零件号兜底检索：仅用于界面标注，单次检索最多兜底一次
 const widened = ref(false)
 
@@ -672,6 +1003,7 @@ function openDrawer(row: ImpactItem): void {
   clearPdf()
   selectedHit.value = null
   widened.value = false
+  drawerTab.value = 'evidence'
   drawerVisible.value = true
   // 只预填检索词，不自动检索：由用户点「检索」按钮触发，避免一进来就跑 RAG
 }
@@ -771,6 +1103,324 @@ async function backfill(): Promise<void> {
     backfilling.value = false
   }
 }
+
+// ============================================================
+// 抽屉内辅助页签：RAG 检索策略 / A-B 对比 / 切块预览 / 多轮问答
+// 全部为只读实验或辅助问答，不触碰影响项清单与「回填依据」流程。
+// ============================================================
+const drawerTab = ref('evidence')
+function onDrawerOpen(): void {
+  // 页签状态跨开关保留，便于连续实验；切回「依据回链」仍走原有流程
+}
+function onDrawerClose(): void {
+  // 关闭抽屉即终止在途流式问答，避免后台继续追加内容与残留请求
+  stopChatStream()
+}
+async function onDrawerTabChange(name: string | number): Promise<void> {
+  if (name === 'strategy' && !strategies.value.available.length) await loadStrategies()
+  if (name === 'chat') await scrollChatToBottom()
+}
+
+// ---- 检索策略 ----
+const strategies = ref<StrategiesData>({ available: [], enabled: [], modules: [] })
+const strategyEnabled = ref<string[]>([])
+const strategySaving = ref(false)
+const strategyMessage = ref('')
+function strategyLabel(id: string): string {
+  return strategies.value.available.find((s) => s.id === id)?.label ?? id
+}
+async function loadStrategies(): Promise<void> {
+  try {
+    strategies.value = await api.getStrategies()
+    strategyEnabled.value = [...strategies.value.enabled]
+  } catch {
+    // http.ts 已统一提示
+  }
+}
+async function saveStrategies(): Promise<void> {
+  strategySaving.value = true
+  try {
+    const res = await api.updateStrategies(strategyEnabled.value)
+    strategies.value.enabled = res.enabled
+    strategyEnabled.value = [...res.enabled]
+    strategyMessage.value = res.message
+    ElMessage.success('策略已更新（进程内生效）')
+  } catch {
+    // http.ts 已统一提示
+  } finally {
+    strategySaving.value = false
+  }
+}
+
+// ---- 同题 A/B 对比 ----
+const abQuery = ref('')
+const abTopK = ref(5)
+const abLoading = ref(false)
+const abResult = ref<AbCompareData | null>(null)
+const beforeKeys = computed<Set<string>>(
+  () => new Set((abResult.value?.before.items ?? []).map((it) => `${it.file_name}|${it.page}`)),
+)
+function isNewAfter(it: AbHit): boolean {
+  return !beforeKeys.value.has(`${it.file_name}|${it.page}`)
+}
+const abDeltaText = computed(() => {
+  if (!abResult.value) return ''
+  const d = abResult.value.after.returned - abResult.value.before.returned
+  if (d > 0) return `启用策略后多命中 ${d} 条`
+  if (d < 0) return `启用策略后少命中 ${-d} 条`
+  return '命中条数相同（关注排序与分数变化）'
+})
+const abDeltaClass = computed(() => {
+  if (!abResult.value) return ''
+  const d = abResult.value.after.returned - abResult.value.before.returned
+  return d > 0 ? 'is-up' : d < 0 ? 'is-down' : 'is-same'
+})
+async function runAb(): Promise<void> {
+  if (!abQuery.value.trim()) {
+    ElMessage.warning('请输入对比问题')
+    return
+  }
+  abLoading.value = true
+  try {
+    abResult.value = await api.abCompare({
+      q: abQuery.value.trim(),
+      part_no: currentEcn.value?.part_no || undefined,
+      top_k: abTopK.value,
+    })
+  } catch {
+    abResult.value = null
+  } finally {
+    abLoading.value = false
+  }
+}
+
+// ---- 切块预览 ----
+const chunkFile = ref('')
+const chunkSize = ref(0)
+const chunkOverlap = ref(0)
+const chunkLoading = ref(false)
+const chunkResult = ref<ChunksPreviewData | null>(null)
+const docFileNames = computed(() => docFileCandidates.value.map((c) => c.file))
+async function runChunkPreview(): Promise<void> {
+  if (!chunkFile.value.trim()) {
+    ElMessage.warning('请选择或输入语料文件')
+    return
+  }
+  chunkLoading.value = true
+  try {
+    chunkResult.value = await api.chunksPreview({
+      file_name: chunkFile.value.trim(),
+      chunk_size: chunkSize.value,
+      overlap: chunkOverlap.value,
+    })
+  } catch {
+    chunkResult.value = null
+  } finally {
+    chunkLoading.value = false
+  }
+}
+
+// ---- 文档上传解析预览（T1：仅解析预览，不入库）----
+const pendingFile = ref<File | null>(null)
+const uploading = ref(false)
+const uploadResult = ref<UploadResult | null>(null)
+
+// 前端校验口径与后端 /docs/upload 一致：扩展名白名单 / 空文件 / >2MB。
+function beforeUpload(file: File): boolean {
+  const name = file.name || ''
+  const ext = name.slice(name.lastIndexOf('.')).toLowerCase()
+  if (!['.txt', '.md', '.json'].includes(ext)) {
+    ElMessage.error(`不支持的文件格式 ${ext || '(无扩展名)'}；仅支持 .txt / .md / .json`)
+    return false
+  }
+  if (!file.size) {
+    ElMessage.error('文件为空，没有可解析的内容')
+    return false
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    ElMessage.error('文件超过 2MB 上限，请压缩后再上传')
+    return false
+  }
+  return true
+}
+function onUploadChange(file: { raw?: File }): void {
+  const raw = file.raw
+  if (!raw || !beforeUpload(raw)) {
+    pendingFile.value = null
+    return
+  }
+  pendingFile.value = raw
+}
+async function doUpload(): Promise<void> {
+  if (!pendingFile.value) return
+  uploading.value = true
+  try {
+    uploadResult.value = await api.uploadDoc(pendingFile.value)
+    ElMessage.success('解析预览完成（未入库）')
+  } catch {
+    // http.ts 已展示后端 msg（含 1003 业务码）
+    uploadResult.value = null
+  } finally {
+    uploading.value = false
+  }
+}
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+}
+
+// ---- 多轮追问辅助 ----
+interface ChatViewMessage extends ChatMessage {
+  citations?: ChatCitation[]
+}
+const chatMessages = ref<ChatViewMessage[]>([])
+const chatInput = ref('')
+const chatTemplate = ref<ChatTemplate>('engineer')
+const chatTemplateText = ref('')
+const chatStreamMode = ref(false)
+const chatAbort = ref<AbortController | null>(null)
+const chatSending = ref(false)
+const chatScrollRef = ref<HTMLElement | null>(null)
+
+// ---- 双模板并列对比 ----
+const compareLoading = ref(false)
+const compareResult = ref<ChatCompareData | null>(null)
+const compareQueryHint = computed(() => {
+  const typed = chatInput.value.trim()
+  if (typed) return `将以输入框当前问题对比：${typed}`
+  const last = [...chatMessages.value].reverse().find((m) => m.role === 'user')
+  if (last) return `将以最近一次提问对比：${last.content}`
+  return '请先在上方输入问题'
+})
+
+async function scrollChatToBottom(): Promise<void> {
+  await nextTick()
+  const el = chatScrollRef.value
+  if (el) el.scrollTop = el.scrollHeight
+}
+
+function streamTemplateText(): string | null {
+  // 仅 custom 模板携带正文，避免给内置模板传多余字段
+  return chatTemplate.value === 'custom' ? (chatTemplateText.value.trim() || null) : null
+}
+
+// 终止在途流式问答：abort fetch 流并复位发送态。
+function stopChatStream(): void {
+  if (!chatAbort.value) return
+  chatAbort.value.abort()
+  chatAbort.value = null
+  chatSending.value = false
+}
+function cancelChatStream(): void {
+  stopChatStream()
+  const last = chatMessages.value[chatMessages.value.length - 1]
+  if (last?.role === 'assistant' && !last.content.includes('[已取消]')) {
+    last.content += last.content ? '\n[已取消]' : '[已取消]'
+  }
+}
+
+async function sendChat(): Promise<void> {
+  const q = chatInput.value.trim()
+  if (!q || chatSending.value) return
+  chatMessages.value.push({ role: 'user', content: q })
+  chatInput.value = ''
+  await scrollChatToBottom()
+  chatSending.value = true
+
+  // 后端只取 user 侧历史作二次检索提示；前端维护完整对话用于展示与发送
+  const history: ChatMessage[] = chatMessages.value
+    .slice(0, -1)
+    .filter((m) => m.role === 'user')
+    .slice(-6)
+    .map((m) => ({ role: 'user', content: m.content }))
+
+  if (chatStreamMode.value) {
+    // 流式：先占位一条空助手消息，逐 delta 追加；引用事件到达后渲染可点击列表。
+    chatMessages.value.push({ role: 'assistant', content: '', citations: [] })
+    // 取响应式代理引用；直接改裸对象不会触发视图更新
+    const assistant = chatMessages.value[chatMessages.value.length - 1]
+    const finish = (tail = ''): void => {
+      if (tail) assistant.content += tail
+      chatAbort.value = null
+      chatSending.value = false
+      void scrollChatToBottom()
+    }
+    chatAbort.value = api.chatStream({
+      q,
+      history,
+      template: chatTemplate.value,
+      top_k: 5,
+      template_text: streamTemplateText(),
+      onDelta: (delta) => {
+        assistant.content += delta
+        void scrollChatToBottom()
+      },
+      onCitations: (citations) => {
+        assistant.citations = citations
+      },
+      onDone: () => finish(),
+      onError: (msg) => finish(`\n[流式问答失败：${msg}]`),
+    })
+    return
+  }
+
+  // 非流式兜底：保留原 /docs/chat 一次性路径
+  try {
+    const data: ChatData = await api.chatDocs({
+      q, history, template: chatTemplate.value, top_k: 5,
+      template_text: streamTemplateText(),
+    })
+    chatMessages.value.push({ role: 'assistant', content: data.answer, citations: data.citations })
+  } catch (e) {
+    chatMessages.value.push({
+      role: 'assistant',
+      content: `辅助问答失败：${e instanceof Error ? e.message : String(e)}`,
+    })
+  } finally {
+    chatSending.value = false
+    await scrollChatToBottom()
+  }
+}
+
+async function runChatCompare(): Promise<void> {
+  const typed = chatInput.value.trim()
+  const last = [...chatMessages.value].reverse().find((m) => m.role === 'user')
+  const q = typed || last?.content || ''
+  if (!q) {
+    ElMessage.warning('请先输入问题，再进行双模板对比')
+    return
+  }
+  const history: ChatMessage[] = chatMessages.value
+    .filter((m) => m.role === 'user')
+    .slice(-6)
+    .map((m) => ({ role: 'user', content: m.content }))
+  compareLoading.value = true
+  try {
+    compareResult.value = await api.chatCompare({
+      q, history, top_k: 5, template_text: streamTemplateText(),
+    })
+  } catch {
+    compareResult.value = null
+  } finally {
+    compareLoading.value = false
+  }
+}
+async function previewCitation(c: ChatCitation): Promise<void> {
+  // 复用现有 PDF 预览逻辑；清空 selectedHit，避免辅助问答影响「回填依据」按钮
+  clearPdf()
+  selectedHit.value = null
+  try {
+    preview.value = await api.previewDoc({ file_name: c.file_name, page: c.page })
+    if (preview.value?.pdf_url) {
+      await togglePdf()
+    } else {
+      ElMessage.info(`该依据仅文本预览：${c.excerpt || c.file_name}`)
+    }
+  } catch {
+    preview.value = null
+  }
+}
 </script>
 
 <style scoped>
@@ -828,4 +1478,95 @@ async function backfill(): Promise<void> {
   width: 100%; height: 80vh; margin-top: 2px;
   border: 1px solid var(--line); border-radius: 8px; background: #fff;
 }
+
+/* ---- 项目二补齐：回答级对比 / 上传预览 / 自定义模板 / 双模板对比 ---- */
+.ab-answer { margin-bottom: 12px; }
+.ab-answer-label { font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.ab-answer-text {
+  font-size: 12.5px; line-height: 1.7; color: var(--text-2);
+  background: #f8fafc; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 9px 11px; white-space: pre-wrap; word-break: break-word;
+  max-height: 160px; overflow: auto;
+}
+
+.upload-toolbar { flex-wrap: wrap; }
+.upload-file-name {
+  flex: 1 1 220px; font-size: 12px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.upload-result { margin-top: 12px; }
+.upload-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.upload-preview-title { font-size: 12px; color: var(--text-2); font-weight: 600; margin: 10px 0 6px; }
+.upload-preview {
+  white-space: pre-wrap; word-break: break-word; margin: 0;
+  background: #f8fafc; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 10px 12px; font-size: 12px; line-height: 1.7; color: var(--text-2);
+  max-height: 180px; overflow: auto;
+}
+.upload-pages { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.upload-page { display: flex; gap: 10px; align-items: baseline; font-size: 12px; color: var(--text-2); }
+.upload-page-no { flex: none; color: var(--text-3, #888780); }
+.upload-page-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upload-warning { margin-top: 12px; }
+
+.custom-template { margin-bottom: 10px; }
+.custom-template-label { font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.preview-ctrl-label { font-size: 12.5px; color: var(--text-2); flex: none; }
+.preview-note { margin-top: 10px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+
+/* 辅助问答辅助布局（流式逐字输出需要可滚动日志） */
+.chat-wrap { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; background: #fff; }
+.chat-log { max-height: 360px; overflow: auto; padding-right: 4px; }
+.chat-msg { margin-bottom: 12px; }
+.chat-role { font-size: 11.5px; color: var(--muted); margin-bottom: 4px; }
+.chat-bubble { border-radius: 8px; padding: 8px 11px; background: #f8fafc; border: 1px solid var(--line); }
+.chat-msg.is-user .chat-bubble { background: #f4f8fe; border-color: #d6e4f8; }
+.chat-text { white-space: pre-wrap; word-break: break-word; }
+.chat-text.is-streaming::after {
+  content: '▍'; color: var(--brand, #2f6b9d); animation: rag-caret 1s steps(2, start) infinite;
+}
+@keyframes rag-caret { to { visibility: hidden; } }
+.chat-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.chat-compose-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.chat-citations { margin-top: 10px; border-top: 1px dashed var(--line-strong); padding-top: 8px; }
+.cit-head { font-size: 11.5px; color: var(--muted); margin-bottom: 5px; }
+.cit-item {
+  display: flex; align-items: baseline; gap: 8px; width: 100%; text-align: left;
+  border: 0; background: transparent; padding: 5px 6px; border-radius: 6px;
+  cursor: pointer; font: inherit; color: var(--text-2); font-size: 12px;
+}
+.cit-item:hover { background: #f4f8fe; }
+.cit-idx { flex: none; color: var(--muted); }
+.cit-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cit-src { flex: none; font-size: 11px; color: var(--muted); }
+.cit-open { flex: none; color: var(--color-text-info, #185FA5); font-size: 11.5px; }
+
+.compare-panel { margin-top: 16px; }
+.compare-query-hint { font-size: 11.5px; color: var(--muted); margin: -4px 0 10px; line-height: 1.5; }
+.compare-result { margin-top: 4px; }
+.compare-note {
+  font-size: 12.5px; padding: 8px 11px; border-radius: var(--radius-sm);
+  margin-bottom: 12px; background: #f4f8fe; border: 1px solid #d6e4f8; color: #1f4b8f;
+}
+.compare-note.is-diff { background: #fdf9f2; border-color: #f1e0c6; color: #8a4d09; }
+.compare-note-q { opacity: 0.85; }
+.compare-cols { align-items: start; }
+.compare-col {
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 11px 12px; background: #fff; min-width: 0;
+}
+.compare-col-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; font-size: 12.5px; }
+.compare-answer {
+  font-size: 12.5px; line-height: 1.75; color: var(--text-2);
+  background: #f8fafc; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  padding: 10px 11px; white-space: pre-wrap; word-break: break-word; margin-bottom: 10px;
+  max-height: 220px; overflow: auto;
+}
+.ab-badge {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  min-width: 26px; height: 18px; padding: 0 5px;
+  border-radius: var(--radius-pill); font-size: 11px;
+  background: #f1f4f9; color: var(--text-2);
+}
+.ab-badge.is-on { background: #e8f5ef; color: #14614a; }
 </style>

@@ -1,10 +1,21 @@
 import { request } from './http'
 import { getToken } from '@/stores/auth'
 import type {
+  AbCompareData,
   AdminUserCreatePayload,
   AdminUserUpdatePayload,
+  AgentMode,
+  AgentRunlogRecord,
   ChangeLog,
   ChangeLogCreatePayload,
+  ChatCitation,
+  ChatCitationEvent,
+  ChatCompareData,
+  ChatData,
+  ChatDeltaEvent,
+  ChatMessage,
+  ChatTemplate,
+  ChunksPreviewData,
   DocPreviewData,
   DocSearchData,
   Ecn,
@@ -16,9 +27,14 @@ import type {
   ImpactItemUpdatePayload,
   LoginResult,
   PageData,
+  PreviewResult,
+  Resp,
   Signoff,
   SignoffCreatePayload,
   SignoffResult,
+  StrategiesData,
+  StrategiesUpdateResult,
+  UploadResult,
   UserInfo,
 } from '@/types'
 
@@ -80,23 +96,185 @@ export const api = {
   deleteItem: (id: number) => request<IdResult>(`/impact-items/${id}`, { method: 'DELETE' }),
 
   // 智能体预核对（只读：跑 A1–A3 召回，不写库、不提交、不发布）
-  previewAgents: (text: string) =>
-    request<{
-      ok: boolean
-      stage?: string
-      errors?: string[]
-      ecn_no?: string
-      part_no?: string
-      part_version?: string
-      summary?: string
-      candidate_count?: number
-      evidenced_count?: number
-      candidates?: { object_type: string; object_ref: string; evidence_file: string; evidence_page: string; reason: string }[]
-      tool_calls?: { tool: string; label?: string; hits?: number }[]
-      runlog_records?: number
-      runlog?: { seq: number; agent_id: string; 任务判断: string; 工具选择: string; 调用参数: unknown; 返回结果: unknown; 写操作: unknown; 失败处理: string }[]
-      note?: string
-    }>('/agent/preview', { method: 'POST', body: { text } }),
+  // mode 指定确定性意图路由；返回体含 route/plan/tool_inventory 与完整 6 段 runlog。
+  previewAgents: (text: string, mode: AgentMode = 'auto') =>
+    request<PreviewResult>('/agent/preview', { method: 'POST', body: { text, mode } }),
+
+  // 智能体预核对 · SSE 流式：逐条推送 runlog，末条 [DONE]。
+  // 注意 SSE 不是 JSON 外壳，不能用 request<T> 解包；单独用 fetch + Authorization。
+  previewStream: async (opts: {
+    text: string
+    mode: AgentMode
+    onRecord: (record: AgentRunlogRecord) => void
+    onDone?: () => void
+    signal?: AbortSignal
+  }): Promise<void> => {
+    const params = new URLSearchParams({ text: opts.text, mode: opts.mode })
+    const headers: Record<string, string> = { Accept: 'text/event-stream' }
+    const token = getToken()
+    if (token) headers.Authorization = `Bearer ${token}`
+    const resp = await fetch(`/agent/preview-stream?${params.toString()}`, {
+      headers,
+      signal: opts.signal,
+    })
+    if (!resp.ok || !resp.body) {
+      throw new Error(`流式预览失败（HTTP ${resp.status}）`)
+    }
+    const reader = resp.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      // SSE 帧以空行分隔；逐帧解析，避免网络分片导致半包丢帧
+      let sep = buffer.indexOf('\n\n')
+      while (sep !== -1) {
+        const frame = buffer.slice(0, sep)
+        buffer = buffer.slice(sep + 2)
+        const line = frame.split('\n').find((l) => l.startsWith('data:'))
+        if (line) {
+          const payload = line.slice(5).trim()
+          if (payload === '[DONE]') {
+            opts.onDone?.()
+          } else {
+            try {
+              opts.onRecord(JSON.parse(payload) as AgentRunlogRecord)
+            } catch {
+              // 容错：忽略无法解析的非数据帧（如心跳注释）
+            }
+          }
+        }
+        sep = buffer.indexOf('\n\n')
+      }
+    }
+  },
+
+  // 项目二：RAG 检索策略（管理员可切换，进程内生效）
+  getStrategies: () => request<StrategiesData>('/docs/strategies'),
+  updateStrategies: (enabled: string[]) =>
+    request<StrategiesUpdateResult>('/docs/strategies', { method: 'PUT', body: { enabled } }),
+  // 同一 query 关闭/开启策略各检索一次，便于对比召回差异
+  abCompare: (params: { q: string; part_no?: string; top_k?: number }) =>
+    request<AbCompareData>('/docs/ab-compare', { params }),
+  // 只读预览切块结果（不写库、不写 Chroma）
+  chunksPreview: (params: { file_name: string; chunk_size?: number; overlap?: number }) =>
+    request<ChunksPreviewData>('/docs/chunks-preview', { params }),
+  // 多轮对话辅助：答案只由已检索依据拼装，history 仅作二次检索提示
+  chatDocs: (body: {
+    q: string
+    history?: ChatMessage[]
+    template: ChatTemplate
+    top_k?: number
+    template_text?: string | null
+  }) => request<ChatData>('/docs/chat', { method: 'POST', body }),
+
+  // 上传解析预览：multipart 字段名 file；仅解析字节返回 pages，不写任何表 / 库。
+  // 用 request<T> 走统一 {code,msg} 外壳校验，FormData 由 http.ts 特殊处理。
+  uploadDoc: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<UploadResult>('/docs/upload', { method: 'POST', body: form })
+  },
+
+  // 流式问答：SSE 不是 JSON 外壳，不能用 request<T> 解包；单独用 fetch + Authorization。
+  // 返回 AbortController：调用方在取消发送 / 关闭抽屉时 abort() 即可终止流。
+  // 事件顺序：多个 {"delta":"字"} → {"event":"citations",...} → [DONE]。
+  chatStream: (opts: {
+    q: string
+    history?: ChatMessage[]
+    template: ChatTemplate
+    top_k?: number
+    template_text?: string | null
+    onDelta: (delta: string) => void
+    onCitations: (citations: ChatCitation[]) => void
+    onDone?: () => void
+    onError?: (message: string) => void
+  }): AbortController => {
+    const controller = new AbortController()
+    const body: Record<string, unknown> = {
+      q: opts.q,
+      template: opts.template,
+      top_k: opts.top_k ?? 5,
+    }
+    if (opts.history?.length) body.history = opts.history
+    if (opts.template === 'custom' && opts.template_text) body.template_text = opts.template_text
+
+    void (async () => {
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          Accept: 'text/event-stream',
+        }
+        const token = getToken()
+        if (token) headers.Authorization = `Bearer ${token}`
+        const resp = await fetch('/docs/chat-stream', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        })
+        if (!resp.ok || !resp.body) {
+          let msg = `流式问答失败（HTTP ${resp.status}）`
+          try {
+            const payload = (await resp.json()) as Resp<unknown>
+            if (payload.msg) msg = payload.msg
+          } catch {
+            // 非 JSON 错误体，保留默认信息
+          }
+          throw new Error(msg)
+        }
+
+        const reader = resp.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ''
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          buffer += decoder.decode(value, { stream: true })
+          // SSE 帧以空行分隔；逐帧解析，避免网络分片导致半包丢帧
+          let sep = buffer.indexOf('\n\n')
+          while (sep !== -1) {
+            const frame = buffer.slice(0, sep)
+            buffer = buffer.slice(sep + 2)
+            const line = frame.split('\n').find((l) => l.startsWith('data:'))
+            if (line) {
+              const payload = line.slice(5).trim()
+              if (payload === '[DONE]') {
+                opts.onDone?.()
+              } else {
+                try {
+                  const evt = JSON.parse(payload) as ChatDeltaEvent | ChatCitationEvent
+                  if ('delta' in evt && typeof evt.delta === 'string') {
+                    opts.onDelta(evt.delta)
+                  } else if ('event' in evt && evt.event === 'citations') {
+                    opts.onCitations(evt.citations ?? [])
+                  }
+                } catch {
+                  // 容错：忽略无法解析的非数据帧（如心跳注释）
+                }
+              }
+            }
+            sep = buffer.indexOf('\n\n')
+          }
+        }
+      } catch (e) {
+        // 主动取消属于预期，收尾交给调用方，不重复报错
+        if (controller.signal.aborted) return
+        opts.onError?.(e instanceof Error ? e.message : String(e))
+      }
+    })()
+
+    return controller
+  },
+
+  // 双模板并列对比：同一 query 只检索一次，engineer / audit 共用同一批 citations。
+  chatCompare: (body: {
+    q: string
+    history?: ChatMessage[]
+    top_k?: number
+    template_text?: string | null
+  }) => request<ChatCompareData>('/docs/chat-compare', { method: 'POST', body }),
 
   // 文档检索（本地复现用模拟语料）
   searchDocs: (params: { q: string; part_no?: string; top_k: number }) =>

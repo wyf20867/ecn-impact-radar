@@ -36,6 +36,7 @@ from base import (
     make_db,
     record,
 )
+from intent_router import DEFAULT_MODE, decide as decide_intent, retrieval_emphasis
 from mcp_client import build_connection
 from runlog import RunLogger
 
@@ -129,7 +130,75 @@ def _finalize(
     }
 
 
-async def run_preview(ecn_text: str, *, use_llm: bool = True, safety_flag: int = 0) -> dict[str, Any]:
+def _build_plan(
+    decision: dict[str, Any], a1_payload: dict[str, Any] | None = None
+) -> list[dict[str, Any]]:
+    """基于 A1 要点 + 路由决策，用确定性规则生成 5 步执行计划（Plan & Execute 显式化）。
+
+    计划只是"先规划再执行"的展示结构化结果：每步 ``{step, agent, action, depends_on}``，
+    ``depends_on`` 为依赖的前置步号列表。生成过程不含 LLM 决策，也不改变 A1–A5 的
+    实际执行顺序与业务判断；A1 失败时用占位文案，保证失败路径也有可展示的计划。
+    """
+    payload: dict[str, Any] = a1_payload or {}
+    part_no: str = str(payload.get("part_no") or "").strip() or "（A1 待解析零件号）"
+    version: str = (
+        str(payload.get("part_version") or payload.get("version") or "").strip()
+        or "（待解析版本）"
+    )
+    ecn_no: str = str(payload.get("ecn_no") or "").strip() or "（A1 自动补号）"
+    mode: str = str(decision.get("mode") or DEFAULT_MODE)
+    label: str = str(decision.get("label") or "常规 ECN 核对")
+    emphasis: str = retrieval_emphasis(mode)
+    agents: tuple[str, ...] = ("A1", "A2", "A3", "A4", "A5")
+    actions: tuple[str, ...] = (
+        f"解析 ECN 要点：零件号={part_no}、版本={version}、ECN={ecn_no}；"
+        "关键字段由规则校验，模型只做抽取与解释",
+        f"按 {part_no}/{version} 调 bom_neighborhood_query 查双向 BOM 邻域与历史同类"
+        f"（侧重：{label}）",
+        f"调 doc_search 多意图检索补依据 file+page（侧重：{emphasis}）",
+        "合并候选并校验每条依据与 BOM_NODE+WORK_INSTRUCTION 必列两类，"
+        "停在人工确认闸门（默认拒绝）",
+        "校验四方会签顺序/本人签、安全件质量本人签，登记台账后停在人工发布闸门"
+        "（默认不发布）",
+    )
+    return [
+        {
+            "step": idx + 1,
+            "agent": agents[idx],
+            "action": actions[idx],
+            "depends_on": [idx] if idx > 0 else [],
+        }
+        for idx in range(len(agents))
+    ]
+
+
+def _preview_failure(
+    stage: str,
+    errors: list[str],
+    decision: dict[str, Any],
+    plan: list[dict[str, Any]],
+    logger: RunLogger,
+) -> dict[str, Any]:
+    """召回失败时保留原有返回字段，并补齐 route/plan/Trace 供前端降级展示。"""
+    return {
+        "ok": False,
+        "stage": stage,
+        "errors": errors,
+        "route": decision,
+        "plan": plan,
+        "steps": len(plan),
+        "tool_inventory": logger.tool_inventory(),
+        "runlog_path": str(logger.path),
+    }
+
+
+async def run_preview(
+    ecn_text: str,
+    *,
+    use_llm: bool = True,
+    safety_flag: int = 0,
+    mode: str = "auto",
+) -> dict[str, Any]:
     """只读预核对：跑 A1→A5 五步的"判断逻辑"，展示完整智能体链路的建议。
 
     A1–A3 真实调用只读 MCP 工具做召回与补依据；A4/A5 以"只读预检"方式展示
@@ -142,7 +211,14 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True, safety_flag: int =
     - 不触发人工确认闸门与发布——签字/发布权始终留给人，仍由正式流程在页面完成。
 
     用途：给界面一个可演示"五个智能体各自干什么"的入口，不造测试垃圾单。
+
+    ``mode`` 支持 ``auto``（关键词自动路由）与前端强制的
+    ``routine/miss_scan/version_change``；路由只影响展示、检索侧重提示与 runlog
+    决策留痕，不改变上面的任何业务红线。
     """
+    # ① 确定性路由：纯关键词规则分流，不让模型选工具 / 选路径；失败路径也带 route/plan
+    decision: dict[str, Any] = decide_intent(ecn_text, mode)
+    plan: list[dict[str, Any]] = _build_plan(decision)
     logger = RunLogger(
         DEFAULT_RUNLOG_PATH,
         enabled=os.environ.get("ECN_RUNLOG_ENABLED", "1") != "0",
@@ -155,15 +231,39 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True, safety_flag: int =
                 confirmed_by=None, publish=False, published_by=None,
                 safety_flag=int(safety_flag), use_llm=use_llm,
             )
+            # ROUTER 段：任务判断=路由决策、工具选择=建议工具、写操作=[]；
+            # 与其它段同样保留 6 段结构，前端可完整展示"先分流再执行"。
+            record(
+                ctx,
+                agent_id="ROUTER",
+                task_judgement=(
+                    f"任务判断=路由决策：{decision['mode']}（{decision['label']}）；"
+                    f"命中关键词：{'、'.join(decision['signals']) or '无'}"
+                ),
+                tool_choice=(
+                    f"建议工具：{'、'.join(decision['tools'])}"
+                    "（确定性关键词路由；不调用模型选工具、不改工具签名）"
+                ),
+                call_args={"mode_param": mode, "text_excerpt": ecn_text[:80]},
+                call_result=decision,
+                writes=[],  # 路由不写库，预览零写入
+                failure_handling=(
+                    "路由只决定展示/检索侧重，不改变 A1–A5 业务链；"
+                    "非法或空输入默认 ROUTINE，可降级"
+                ),
+                llm_mode="not_used",
+            )
             r1 = await a1_ecn_parser.run(ctx, ecn_text, persist=False)
             if not r1.ok:
-                return {"ok": False, "stage": "A1", "errors": r1.errors}
+                return _preview_failure("A1", r1.errors, decision, plan, logger)
+            # A1 要点已出，按真实零件号/版本/ECN 号刷新确定性执行计划
+            plan = _build_plan(decision, r1.payload)
             r2 = await a2_bom_neighbor.run(ctx, r1)
             if not r2.ok:
-                return {"ok": False, "stage": "A2", "errors": r2.errors}
+                return _preview_failure("A2", r2.errors, decision, plan, logger)
             r3 = await a3_doc_retriever.run(ctx, r2)
             if not r3.ok:
-                return {"ok": False, "stage": "A3", "errors": r3.errors}
+                return _preview_failure("A3", r3.errors, decision, plan, logger)
 
             candidates = list(r3.payload.get("candidates", []))
             evidenced = [c for c in candidates if str(c.get("evidence_file") or "") and str(c.get("evidence_page") or "")]
@@ -234,6 +334,12 @@ async def run_preview(ecn_text: str, *, use_llm: bool = True, safety_flag: int =
                 "a4_precheck_pass": a4_pass,  # 提交会签规则只读预检结果
                 "a5_gate": "停在人工确认闸门；签字与发布由页面人工完成（红线）",
                 "runlog_records": logger.record_count,
+                # 项目三新增 Trace/Plan 字段（纯增量，旧字段一律保留）
+                "route": decision,          # 第 1 步的确定性路由决策
+                "plan": plan,               # 基于 A1 要点生成的 5 步确定性执行计划
+                "steps": len(plan),         # 执行步数（计划步数 = 5）
+                "tool_inventory": logger.tool_inventory(),  # 本次真实调用的工具清单
+                "runlog_path": str(logger.path),            # 运行记录落点，便于现场核对
                 # 逐条运行记录：任务判断→工具选择→调用参数→返回结果→写操作→失败处理，
                 # 供界面现场展示"智能体怎么一步步干活"，答辩时可见而非只存在文件里。
                 "runlog": [

@@ -27,32 +27,80 @@ except ImportError:  # uv run python mcp_server/ingest.py
     from embeddings import embed_batch
 
 
-def _chunk_id(file_name: str, page: str, part_no: str, doc_version: str) -> str:
-    """确定性 chunk_id：同一 (文件, 页, 零件, 版本) 恒定，供幂等去重与回链。"""
+def _chunk_id(
+    file_name: str,
+    page: str,
+    part_no: str,
+    doc_version: str,
+    chunk_size: int = 0,
+    overlap: int = 0,
+    chunk_index: int | None = None,
+) -> str:
+    """确定性 chunk_id：同一 (文件, 页, 零件, 版本, 切法) 恒定，供幂等去重与回链。
+
+    默认参数（chunk_size<=0）时拼接串与改造前完全一致，id 不变；页内再切块时追加
+    切法与块序号，区分不同切法。无论何种切法，page 始终保留原值（依据=文件+页码）。
+    """
     raw = f"{file_name}|{page}|{part_no}|{doc_version}"
+    if chunk_size > 0:
+        raw = f"{raw}|cs={chunk_size}|ov={overlap}|i={chunk_index}"
     return "chk_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
 
 
-def _flatten() -> list[dict[str, Any]]:
-    """把 DOCUMENTS 按页切成块；每块带 file_name / page / part_no / doc_version 等回链元数据。"""
+def _split_text(text: str, chunk_size: int, overlap: int) -> list[str]:
+    """页内定长切块；overlap 为相邻块重叠字符数，步长至少为 1 保证终止。"""
+    if chunk_size <= 0 or not text:
+        return [text]  # 原行为：一页一块
+    safe_overlap = max(0, min(overlap, chunk_size - 1))
+    step = chunk_size - safe_overlap
+    pieces: list[str] = []
+    start = 0
+    while start < len(text):
+        pieces.append(text[start : start + chunk_size])
+        if start + chunk_size >= len(text):
+            break
+        start += step
+    return pieces
+
+
+def flatten_documents(
+    documents: list[dict[str, Any]], chunk_size: int = 0, overlap: int = 0
+) -> list[dict[str, Any]]:
+    """把文档列表切成块，每块保留原 page 与 file_name 等回链元数据（纯函数、只读）。
+
+    chunk_size<=0 时一页一块（与改造前一致）；>0 时页内再切块，每块的 page 仍是原页。
+    documents 的 pages 元素既可是 tuple（内存语料）也可是 list（HTTP JSON 反序列化）。
+    """
     chunks: list[dict[str, Any]] = []
-    for doc in docs_data.DOCUMENTS:
-        for page, body in doc["pages"]:
-            chunks.append(
-                {
-                    "chunk_id": _chunk_id(
-                        doc["file_name"], page, doc["part_no"], doc["doc_version"]
-                    ),
-                    "file_name": doc["file_name"],
-                    "page": page,
-                    "part_no": doc["part_no"],
-                    "doc_version": doc["doc_version"],
-                    "doc_type": doc["doc_type"],
-                    "has_text_layer": 1,
-                    "text": body,
-                }
-            )
+    for doc in documents or []:
+        file_name = str(doc.get("file_name") or "").strip()
+        part_no = str(doc.get("part_no") or "")
+        doc_version = str(doc.get("doc_version") or "")
+        doc_type = str(doc.get("doc_type") or "")
+        for page, body in doc.get("pages") or []:
+            page = str(page)
+            pieces = _split_text(str(body or ""), chunk_size, overlap)
+            for idx, piece in enumerate(pieces):
+                chunks.append(
+                    {
+                        "chunk_id": _chunk_id(
+                            file_name, page, part_no, doc_version, chunk_size, overlap, idx
+                        ),
+                        "file_name": file_name,
+                        "page": page,
+                        "part_no": part_no,
+                        "doc_version": doc_version,
+                        "doc_type": doc_type,
+                        "has_text_layer": 1,
+                        "text": piece,
+                    }
+                )
     return chunks
+
+
+def _flatten() -> list[dict[str, Any]]:
+    """兼容旧调用：用默认切法（一页一块）展开固定语料，chunk_id 与改造前一致。"""
+    return flatten_documents(docs_data.DOCUMENTS)
 
 
 def _existing_chunk_ids(conn: Connection) -> set[str]:
@@ -82,18 +130,14 @@ def _count_bom_rows() -> int:
         return len(list(csv.DictReader(f)))
 
 
-def ingest(verbose: bool = True) -> dict[str, Any]:
-    """执行一次幂等入库，返回统计信息。"""
-    chunks = _flatten()
-    bom_rows = _count_bom_rows()  # 只读校验，快照始终只读
+def ingest_chunks(chunks: list[dict[str, Any]], verbose: bool = False) -> dict[str, Any]:
+    """把给定的块写入 doc_index + Chroma（幂等）；供固定语料与在线入库共用。"""
     col = _get_collection()
-
     stats: dict[str, Any] = {
         "total_chunks": len(chunks),
         "mysql_inserted": 0,
         "mysql_skipped": 0,
         "chroma_upserted": 0,
-        "bom_snapshot_rows_read_only": bom_rows,
     }
 
     # MySQL 元数据：应用层按 chunk_id 去重后只插入缺失行（doc_index 无 chunk_id 唯一键）
@@ -141,13 +185,37 @@ def ingest(verbose: bool = True) -> dict[str, Any]:
             ],
         )
         stats["chroma_upserted"] = len(chunks)
+    return stats
 
+
+def ingest(verbose: bool = True) -> dict[str, Any]:
+    """执行一次固定语料幂等入库，返回统计信息（含 BOM 快照只读行数）。"""
+    chunks = _flatten()
+    bom_rows = _count_bom_rows()  # 只读校验，快照始终只读
+    stats = ingest_chunks(chunks, verbose=False)
+    stats["bom_snapshot_rows_read_only"] = bom_rows
     if verbose:
         print(f"[ingest] 固定模拟语料 {len(chunks)} 块；doc_index 新增 "
               f"{stats['mysql_inserted']} / 跳过 {stats['mysql_skipped']}；"
               f"Chroma 覆盖写 {stats['chroma_upserted']}；"
               f"PLM BOM 快照只读 {bom_rows} 行")
     return stats
+
+
+def delete_document(file_name: str) -> dict[str, Any]:
+    """按 file_name 清理 doc_index 元数据与 Chroma 向量；只删行、不改表结构。"""
+    with config.get_engine().begin() as conn:
+        rows = conn.execute(
+            text("SELECT chunk_id FROM doc_index WHERE file_name = :f"),
+            {"f": file_name},
+        ).fetchall()
+        ids = [str(r[0]) for r in rows if r[0]]
+        conn.execute(
+            text("DELETE FROM doc_index WHERE file_name = :f"), {"f": file_name}
+        )
+    if ids:
+        _get_collection().delete(ids=ids)
+    return {"deleted": len(ids), "chunk_ids": ids}
 
 
 def main() -> None:

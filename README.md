@@ -73,6 +73,8 @@ docs/
 - [x] 角色差异：按角色显隐导航与落地工作台；业务数据共享是正确设计，差异在权责
 - [x] 评估三行数字（干净演示库、`docs/d6_evaluate.py` 可复跑）：检索召回 **13/13=100%**、页码精确率 **13/13=100%**；端到端 BOM 对象召回 **4/4=100%** / 依据文档召回 **7/7=100%** / 边界样本 **3/3**（A3 多意图 query + top_k 融合 + 类型前缀分配修复了原 1/7 短板）；编制时长取 `created_at→首次提交会签`，人工基线 3.5h 属甲方估计非自测成果；干净库会签轮次 6 份已提交 ECN 均为 1 轮
 - [x] 注入漏项测漏检：5 样本检出率 **5/5=100%**（`uv run python docs/d7_inject_miss_test.py`；A3 修复后原 INJ-01 作业指导书换版与 INJ-05 通用 SOP 均已命中）
+- [x] 项目二 RAG 增强（`mcp_server/rag_strategies.py` + `backend/app/routers/docs.py`，11 个文档端点）：4 种检索策略按检索前(query 改写)/检索中(字面分融合)/检索后(依据齐全重排)/进阶(KG 增强)四层生效，可独立开关，**默认关闭时与改造前逐字节一致**；文件上传与格式校验（.txt/.md/.json、空文件/超 2MB 拦截）、真流式逐字 SSE（`/docs/chat-stream`）、可编辑提示词模板（custom + 占位符）、双模板并列对比（`/docs/chat-compare`）、同题 A/B 回答级对比、切块预览、在线入库（管理员、可删）、评估集导入导出（`--export-set/--import-set`）与策略前后对比导出（`--compare-export`）
+- [x] 项目三 Agent 增强（`agent/intent_router.py` + `orchestrator.run_preview` + `backend/app/routers/agent.py`）：确定性关键词路由（ROUTINE/MISS_SCAN/VERSION_CHANGE，**模型不选工具**）、5 步执行计划、完整 6 段 Trace（首条 ROUTER）、SSE `GET /agent/preview-stream` 逐段推送；回归 D4 19/19、图编排 15/15、HTTP 冒烟 69/69 全绿
 - [x] 交付物：源码 + 设计文档（`AGENTS.md` / `requirements.md` / `db_schema.md` / `api_spec.md`）+ 5 张智能体流程图（`docs/assets/flowcharts/`）+ `LICENSE`（MIT）+ git 历史（`git log --oneline`）+ D7 逐字稿（`docs/项目文档/13-D7-逐字稿.md`）与讲解视频（`docs/assets/video/ecn_radar_explainer.mp4`，含 6 段配音与 `build_video.py`）
 
 ## 长期记忆（勿删）
