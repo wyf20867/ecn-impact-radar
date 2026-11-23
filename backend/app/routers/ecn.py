@@ -9,6 +9,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from fastapi import APIRouter, Query
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 
 from app.constants import Code, EcnStatus, ItemStatus, SignoffStatus
@@ -26,6 +27,19 @@ def _get_ecn_or_404(db, ecn_id: int) -> Ecn:
     if ecn is None:
         raise BizError(Code.NOT_FOUND, "ECN 不存在", 404)
     return ecn
+
+
+@router.get("/summary")
+def ecn_summary(db: DbSession, current_user: CurrentUser) -> dict:
+    """ECN 状态概览（只读）：一次 GROUP BY 统计各状态数量，供侧栏待办卡展示。
+
+    不新增表、不写库；所有登录用户可读（业务数据跨角色共享，差异在权责）。
+    状态取值与 EcnStatus 枚举一致，缺状态补 0，前端据此显示真实待办数。
+    """
+    rows = db.query(Ecn.status, func.count(Ecn.id)).group_by(Ecn.status).all()
+    counts = {str(status): int(total) for status, total in rows if status}
+    data = {status.value: counts.get(status.value, 0) for status in EcnStatus}
+    return ok({"counts": data, "total": sum(data.values())})
 
 
 @router.get("")

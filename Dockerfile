@@ -19,11 +19,12 @@ RUN pip install --no-cache-dir \
     "mcp>=1.30.0" "langchain-ollama>=1.1.0"
 
 # 业务代码与设计文档（docs 内建演示数据脚本在初始化容器中使用）
+# 规范文档收在 harness specs/；SQL 落到容器 /app/db_schema.sql 根目录，容器内布局不变
 COPY backend/ ./backend/
 COPY agent/ ./agent/
 COPY mcp_server/ ./mcp_server/
 COPY docs/ ./docs/
-COPY db_schema.sql ./
+COPY .workbuddy/specs/db_schema.sql ./
 
 # 运行期数据目录（Chroma 向量），由卷挂载覆盖
 RUN mkdir -p /app/data/chroma

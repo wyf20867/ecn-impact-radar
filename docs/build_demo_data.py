@@ -10,7 +10,7 @@
   ECN-2026-0003  普通件  signed     四方齐签，待登记台账
   ECN-2026-0004  普通件  draft      草稿，可编辑
 
-口径来源：db_schema.md 第 3 节状态机、第 5 节约束；
+口径来源：.workbuddy/specs/db_schema.md 第 3 节状态机、第 5 节约束；
 影响项依据一律用 doc_index 真实登记的 file_name + page_no（可回链，非占位）。
 
 运行：

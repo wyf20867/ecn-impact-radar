@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """D6 评估：召回率（验收主指标）+ 编制时长 / 会签轮次（辅助指标）。
 
-三部分（口径见 requirements.md 与 README.md）：
+三部分（口径见 .workbuddy/specs/requirements.md 与 README.md）：
   A. RAG 检索召回率   —— 13 组「工艺员会写的 query → 期望(文件, 页码)」，经 MCP 协议
                          真实调 doc_search，算 recall@5（文件级）与页码精确率。
   B. 端到端清单召回率 —— 真实跑 agent/orchestrator.py（--no-llm 确定性规则），拿落库

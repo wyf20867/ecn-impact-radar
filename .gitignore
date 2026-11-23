@@ -31,6 +31,12 @@ clipboard*/
 
 # 构建产物
 build/
+# 前端演示构建产物（如 frontend/dist-demo/）；git 不支持行内注释，注释须独占一行
+dist-*/
+
+# 本地临时截图 / 调试脚本（非交付物）
+.shot_*.py
+.sidebar_*.png
 
 # 注意：uv.lock 必须提交（保证依赖可复现）；.workbuddy/ 是 harness 交付物，必须提交。
 

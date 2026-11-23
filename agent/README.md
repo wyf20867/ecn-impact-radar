@@ -67,7 +67,7 @@ docs/reports/d4_demo_run.jsonl   # 运行记录交付样例（一次完整闭环
 
 ## D4.2　五个智能体职责与 MCP 工具映射
 
-工具名严格按 `api_spec.md` / `requirements.md`，全部经 `MultiServerMCPClient`
+工具名严格按 `.workbuddy/specs/api_spec.md` / `.workbuddy/specs/requirements.md`，全部经 `MultiServerMCPClient`
 + `client.session("ecn_radar")` + `load_mcp_tools(session)` 调用，会话在编排器里开一次、
 `by_name` 传给各智能体，不各自拉起 server，也不直接 import `mcp_server.server` 的普通函数。
 
@@ -151,7 +151,7 @@ await run_pipeline(text, confirmed_by="engineer1")
 
 ## D4.7　运行记录格式
 
-按 `api_spec.md` 第 4 节，每个智能体每次调用记录 **6 段**：
+按 `.workbuddy/specs/api_spec.md` 第 4 节，每个智能体每次调用记录 **6 段**：
 `任务判断 → 工具选择 → 调用参数 → 返回结果 → 写操作 → 失败处理`，
 追加写 JSONL 到 `docs/reports/d4_demo_run.jsonl`（中文键便于人工核对，
 另带 `tool_names` 供统计工具覆盖面、`llm_mode` 标注模型状态）。

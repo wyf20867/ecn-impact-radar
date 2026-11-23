@@ -14,7 +14,7 @@ backend/
     main.py             # 应用装配、全局异常处理、/health
     config.py           # pydantic-settings 配置
     database.py         # SQLAlchemy 2.x engine / session / Base（不自动建表）
-    models.py           # 6 张 ORM 模型（字段/类型对齐根目录 db_schema.sql）
+    models.py           # 6 张 ORM 模型（字段/类型对齐 harness 目录 .workbuddy/specs/db_schema.sql）
     schemas.py          # Pydantic V2 入参 / 出参 / 统一返回外壳
     errors.py           # BizError + 错误码 + 全局异常处理器
     security.py         # bcrypt 哈希 + PyJWT 签发 / 校验
@@ -66,7 +66,7 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 ```
 
 > **警示：不要用 `backend/init_db.py` 建表。** 该脚本已禁用建表，只打印提示并退出；
-> 6 张业务表一律由项目根目录 `db_schema.sql`（业务库 `ecn_radar`）建立。
+> 6 张业务表一律由 harness 目录 `.workbuddy/specs/db_schema.sql`（业务库 `ecn_radar`）建立。
 > `main.py` 启动时不建表、不改动表结构；任何删表 / 改表 / 清表之类的结构变更，
 > 须先输出 SQL 脚本并人工确认，后端不会自动执行。
 
@@ -82,7 +82,7 @@ uv run python backend/tests_rules.py   # 规则级 1008 验证（连库、事务
 | `TZ` | 业务时区 | `Asia/Shanghai` |
 
 > 2026-11-13 已按本人拍板清理同名旧项目残留：旧库 12 张表及数据整体移入归档库 `ecn_radar_archive` 并双份备份，
-> 业务库改回 `ecn_radar`，`db_schema.sql` / `config.py` / `.env.example` 三处连接串已核对一致。
+> 业务库改回 `ecn_radar`，`.workbuddy/specs/db_schema.sql` / `config.py` / `.env.example` 三处连接串已核对一致。
 
 真实密钥不写死在代码里，只通过环境变量 / `.env` 注入。
 
@@ -204,7 +204,7 @@ seed 预置的 `signoff` 均为 `status=pending` 占位行，按 S1 口径视为
 7. **会签留痕不可变，签字人必须本人**（D1 第 4 问 A，S2 重新表述）：
    每次确认 / 驳回都 INSERT 一条新的 `Signoff`（append-only），绝不改写历史行，
    `approver` 落库为当前登录用户本人、`signed_at` 记动作时间；`ADMIN` 与跨角色
-   一律 403。多轮驳回的 `rejected` 因此完整保留，可据 `db_schema.md` 第 6 节
+   一律 403。多轮驳回的 `rejected` 因此完整保留，可据 `.workbuddy/specs/db_schema.md` 第 6 节
    统计「会签往返轮次 = rejected 次数 + 1」。
 8. **会签顺序软校验**（D1 第 9 问 A）：工艺 → 质量 → 采购 → 车间。
    D2 返回顺序提示但不阻断；顺序的强约束由 D4 智能体强化；安全件质量签为硬约束（见第 6 条）。
@@ -249,9 +249,9 @@ seed 预置的 `signoff` 均为 `status=pending` 占位行，按 S1 口径视为
 | `signed → logged` | `POST /change-logs` 登记台账 | 安全件质量签（1008） |
 | `logged → published` | `POST /ecn/{id}/publish` 人工发布 | 仅登录用户显式调用 |
 
-## 10. ORM 与 DDL 对齐清单（已核对 `db_schema.sql`）
+## 10. ORM 与 DDL 对齐清单（已核对 `.workbuddy/specs/db_schema.sql`）
 
-字段类型 / 长度 / 默认值 / 约束以项目根目录 `db_schema.sql`（业务库 `ecn_radar`）为准，
+字段类型 / 长度 / 默认值 / 约束以harness 目录 `.workbuddy/specs/db_schema.sql`（业务库 `ecn_radar`）为准，
 `backend/app/models.py` 已逐项对齐（G5）；`backend/init_db.py` 已禁用 `create_all`，
 不会再建出缺列或默认值不一致的表。后端运行期只读写、不改动表结构。
 
@@ -268,7 +268,7 @@ seed 预置的 `signoff` 均为 `status=pending` 占位行，按 S1 口径视为
 | 依据出处判定 | `evidence_file` 与 `evidence_page` 均须非空（见 `rules.has_evidence`） | **已按 D1 第 1 / 6 问 A 统一为文件名 + 页码均非空**，`evidence_bom_row` 仅作可选补充定位 |
 | `impact_item (ecn_id, object_ref)` 唯一 | DDL 唯一约束 + 服务端「先查后插 + 捕获唯一键异常」双重保证 | 两层都在 |
 | `pending → signed` 触发点 | 四方各自最新一条有效会签均为 `approved` 时推进 | 见第 8 节第 12 条（S1）；会签顺序为软校验 |
-| 对象类型枚举 | `BOM_NODE` / `WORK_INSTRUCTION` / `PROCESS_CARD` / `GAUGE_LIST` | 字段名与 `db_schema.sql` 注释一致（G4）；前两类为 D1 第 5 问 B 必列 |
+| 对象类型枚举 | `BOM_NODE` / `WORK_INSTRUCTION` / `PROCESS_CARD` / `GAUGE_LIST` | 字段名与 `.workbuddy/specs/db_schema.sql` 注释一致（G4）；前两类为 D1 第 5 问 B 必列 |
 
 ## 11. 冒烟脚本
 
@@ -308,7 +308,7 @@ G2 显式 null 不 500、T3 中文长口令不 500。
 - `GET /docs/preview` 按 `file_name + page` 返回依据原文，只读校验 `doc_index` 登记；
   原文为本地复现用内联固定模拟文本（非真实 PDF），返回标注 `simulated: True`。
 - 会签顺序为软校验，强约束由 D4 智能体强化。
-- 不建库、不改动表结构；`init_db.py` 已禁用建表，6 张表由根目录 `db_schema.sql` 建立。
+- 不建库、不改动表结构；`init_db.py` 已禁用建表，6 张表由 harness 目录 `.workbuddy/specs/db_schema.sql` 建立。
 - MCP server、Chroma / LangChain、前端页面不在本目录交付范围，后端只做协议客户端。
 
 ## 13. D5 真实 RAG 与依据预览（接口 + 复现）

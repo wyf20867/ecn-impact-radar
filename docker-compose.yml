@@ -5,7 +5,7 @@
 # 3) JWT_SECRET / DB 口令由 .env 注入，仓库内只有 .env.example 占位值；
 # 4) 无任何定时/后台发布触发，人工发布仍由界面显式操作（代码层红线不变）。
 services:
-  # 业务库 MySQL 8：6 张表由 db_schema.sql 初始化，不挂公网端口
+  # 业务库 MySQL 8：6 张表由 harness specs/db_schema.sql 初始化，不挂公网端口
   db:
     image: mysql:8.0
     container_name: ecn_radar_db
@@ -16,7 +16,7 @@ services:
     volumes:
       - db_data:/var/lib/mysql
       # 首次启动自动建 6 张表（幂等 DDL：CREATE DATABASE IF NOT EXISTS / CREATE TABLE IF NOT EXISTS）
-      - ./db_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./.workbuddy/specs/db_schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-p${DB_PASSWORD}"]
       interval: 10s

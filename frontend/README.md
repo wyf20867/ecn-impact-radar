@@ -1,6 +1,6 @@
 # ECN 影响雷达 · 前端（D5 实现，D6 视觉改版，D7 精修）
 
-Vue3 + TypeScript + Element Plus + Vite。实现 5 个页面，对齐后端 `api_spec.md` / `db_schema.md` / `backend/app/schemas.py`、`constants.py`。
+Vue3 + TypeScript + Element Plus + Vite。实现 5 个页面，对齐后端 `.workbuddy/specs/api_spec.md` / `.workbuddy/specs/db_schema.md` / `backend/app/schemas.py`、`constants.py`。
 
 ## 视觉设计
 

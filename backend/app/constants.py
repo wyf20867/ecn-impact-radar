@@ -66,7 +66,7 @@ class ObjectType(str, Enum):
     BOM_NODE = "BOM_NODE"                  # BOM 节点（必列）
     WORK_INSTRUCTION = "WORK_INSTRUCTION"  # 作业指导书（必列）
     PROCESS_CARD = "PROCESS_CARD"          # 工序卡（列了更好）
-    GAUGE_LIST = "GAUGE_LIST"              # 检具清单（列了更好，字段名与 db_schema.sql 一致）
+    GAUGE_LIST = "GAUGE_LIST"              # 检具清单（列了更好，字段名与 .workbuddy/specs/db_schema.sql 一致）
 
 
 # 提交会签必须出现的两类影响对象（对应「去年两次漏列作业指导书」事故）

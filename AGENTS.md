@@ -1,7 +1,8 @@
 # AGENTS.md — ECN 影响雷达 Harness 唯一可信源
 
 > 本文件是项目顶层规则入口，等效于 `CLAUDE.md`。所有子代理都服从本文件。
-> 口径事实源：`requirements.md`（含 12 问拍板口径）+ `.workbuddy/memory/MEMORY.md`（长期口径）。
+> 口径事实源：`.workbuddy/specs/requirements.md`（含 12 问拍板口径）+ `.workbuddy/memory/MEMORY.md`（长期口径）。
+> harness 规范文档（requirements / api_spec / db_schema）统一收在 `.workbuddy/specs/`；README.md 保留在根目录。
 
 ## 项目总述
 
@@ -37,11 +38,11 @@
 
 | 阶段 | 只加载 |
 | - | - |
-| 需求澄清 | `requirements.md` |
-| 数据库设计 | `db_schema.md`、`lint-sql-risk` 类技能 |
-| 接口 / 后端 | `api_spec.md` |
-| MCP 与 Agent | `api_spec.md` + `requirements.md`；流程图见 `docs/assets/flowcharts/A1..A5-*.svg` |
-| 前端页面 | `requirements.md`、`db_schema.md`、`api_spec.md` 第 2 节、`frontend/README.md` |
+| 需求澄清 | `.workbuddy/specs/requirements.md` |
+| 数据库设计 | `.workbuddy/specs/db_schema.md`、`lint-sql-risk` 类技能 |
+| 接口 / 后端 | `.workbuddy/specs/api_spec.md` |
+| MCP 与 Agent | `.workbuddy/specs/api_spec.md` + `.workbuddy/specs/requirements.md`；流程图见 `docs/assets/flowcharts/A1..A5-*.svg` |
+| 前端页面 | `.workbuddy/specs/requirements.md`、`.workbuddy/specs/db_schema.md`、`.workbuddy/specs/api_spec.md` 第 2 节、`frontend/README.md` |
 | 交付验收 | 本文件、`README.md` 验收清单、`.workbuddy/memory/MEMORY.md` |
 
 ## 子代理分工（subagent_type 硬隔离）
@@ -65,4 +66,4 @@
 
 ## 待本人拍板（AI 不得代填）
 
-`requirements.md` 第 9 节的 12 问（题面第 ⑨ 节四问 + 选题建议八问），本人已拍板（1A 2A 3A 4A 5B 6A 7B 8A 9A 10A 11A 12A）。AI 只能逐问给选项、挑矛盾，答案由本人填写。
+`.workbuddy/specs/requirements.md` 第 9 节的 12 问（题面第 ⑨ 节四问 + 选题建议八问），本人已拍板（1A 2A 3A 4A 5B 6A 7B 8A 9A 10A 11A 12A）。AI 只能逐问给选项、挑矛盾，答案由本人填写。

@@ -264,8 +264,8 @@
           </div>
           <pre class="preview-text mono">{{ preview.text }}</pre>
           <div class="preview-foot">
-            <el-button v-if="preview.pdf_url" type="primary" plain :loading="pdfLoading" @click="togglePdf">
-              查看 PDF
+            <el-button type="primary" plain @click="pdfOpen = true">
+              查看原文
             </el-button>
             <span v-if="backfillHint" class="tip lock-hint">{{ backfillHint }}</span>
             <el-button
@@ -603,8 +603,8 @@
     </el-drawer>
 
     <el-dialog
-      v-model="pdfOpen" title="依据原文 PDF" width="72%" top="3vh"
-      class="pdf-dialog" :close-on-click-modal="false" destroy-on-close @closed="clearPdf"
+      v-model="pdfOpen" title="依据原文" width="72%" top="3vh"
+      class="pdf-dialog" destroy-on-close @closed="clearPdf"
     >
       <div v-if="preview" class="pdf-dialog-meta">
         <span>{{ preview.title }} · {{ preview.page }}</span>
@@ -617,7 +617,23 @@
           target="_blank" rel="noopener" class="pdf-source-link"
         >查看来源</a>
       </div>
-      <iframe v-if="pdfUrl" :src="pdfUrl" class="pdf-frame" title="依据原文 PDF" />
+      <!-- 应用内原文视图：不用浏览器 PDF 插件，避免内置朗读条在离线环境卡死且无法退出 -->
+      <div v-if="preview" class="doc-viewer">
+        <div class="doc-viewer-head">
+          <span class="doc-viewer-file">{{ preview.file_name }}</span>
+          <span class="doc-viewer-page">原文 · {{ preview.page }}</span>
+        </div>
+        <div class="doc-viewer-body">
+          <p class="doc-para">{{ preview.text }}</p>
+        </div>
+        <div class="doc-viewer-foot">
+          <span class="tip">本地复现原文由固定语料生成，非甲方真实工艺文件</span>
+          <el-button
+            v-if="preview.pdf_url" size="small" plain :loading="pdfLoading"
+            @click="openPdfInNewTab"
+          >在新标签打开 PDF</el-button>
+        </div>
+      </div>
     </el-dialog>
   </div>
 </template>
@@ -976,13 +992,10 @@ const searching = ref(false)
 const preview = ref<DocPreviewData | null>(null)
 const pdfOpen = ref(false)
 const pdfLoading = ref(false)
-const pdfUrl = ref<string | null>(null)
 const selectedHit = ref<DocHit | null>(null)
 const backfilling = ref(false)
 
 function clearPdf(): void {
-  if (pdfUrl.value) URL.revokeObjectURL(pdfUrl.value.split('#')[0])
-  pdfUrl.value = null
   pdfOpen.value = false
   pdfLoading.value = false
 }
@@ -1058,24 +1071,25 @@ async function onPreview(hit: DocHit): Promise<void> {
     clearPdf()
   }
 }
-async function togglePdf(): Promise<void> {
-  if (pdfOpen.value) {
-    pdfOpen.value = false
-    return
-  }
-  if (pdfUrl.value) {
-    pdfOpen.value = true
-    return
-  }
+function togglePdf(): void {
+  // 打开应用内原文视图（不使用浏览器 PDF 插件，避免其内置朗读条在离线环境卡死）。
+  pdfOpen.value = true
+}
+
+async function openPdfInNewTab(): Promise<void> {
+  // PDF 原文件在新标签打开：朗读条即使出现也随标签关闭而消失，不会卡在主流程弹窗里。
   const file = preview.value?.pdf_url
   if (!file) return
   pdfLoading.value = true
   try {
     const blob = await api.fetchPdfBlob(decodeURIComponent(file.split('/').pop() ?? ''))
     const page = preview.value?.pdf_page
-    // blob URL 支持 #page=N，浏览器 PDF 查看器会直接定位到命中页
-    pdfUrl.value = URL.createObjectURL(blob) + (page ? `#page=${page}` : '')
-    pdfOpen.value = true
+    const url = URL.createObjectURL(blob) + (page ? `#page=${page}` : '')
+    const win = window.open(url, '_blank', 'noopener')
+    if (!win) {
+      URL.revokeObjectURL(url)
+      ElMessage.warning('浏览器拦截了新标签，请允许弹窗后重试')
+    }
   } catch {
     ElMessage.error('PDF 打开失败，请稍后重试')
   } finally {
@@ -1474,9 +1488,29 @@ async function previewCitation(c: ChatCitation): Promise<void> {
   margin-bottom: 10px; font-size: 13px; color: var(--text-2); flex-wrap: wrap;
 }
 .pdf-source-link { color: var(--color-text-info, #185FA5); font-size: 12px; }
-.pdf-frame {
-  width: 100%; height: 80vh; margin-top: 2px;
-  border: 1px solid var(--line); border-radius: 8px; background: #fff;
+/* 应用内原文视图：白纸排版，替代浏览器 PDF 插件（其朗读条离线会卡死且无法退出） */
+.doc-viewer {
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+  background: #fff;
+}
+.doc-viewer-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; background: #f8fafc; border-bottom: 1px solid var(--line);
+  font-size: 12.5px; color: var(--text-2);
+}
+.doc-viewer-file { font-family: "JetBrains Mono", Consolas, monospace; color: var(--text); }
+.doc-viewer-page { color: var(--muted); }
+.doc-viewer-body {
+  min-height: 340px; max-height: 60vh; overflow-y: auto;
+  padding: 28px 34px 32px; background: #fff;
+}
+.doc-para {
+  margin: 0; font-size: 14px; line-height: 1.9; color: var(--text);
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.doc-viewer-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 16px; border-top: 1px solid var(--line); background: #fcfdfe;
 }
 
 /* ---- 项目二补齐：回答级对比 / 上传预览 / 自定义模板 / 双模板对比 ---- */

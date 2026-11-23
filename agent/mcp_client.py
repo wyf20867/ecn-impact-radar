@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # 两者都能拉起 stdio MCP server，且提示信息不会污染 JSON-RPC 帧。
 VENV_PY = Path(sys.executable)
 
-# 工具名严格按 api_spec.md 与 requirements.md
+# 工具名严格按 .workbuddy/specs/api_spec.md 与 .workbuddy/specs/requirements.md
 EXPECTED_TOOLS = (
     "bom_neighborhood_query",
     "doc_search",

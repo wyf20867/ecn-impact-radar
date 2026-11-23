@@ -2,7 +2,7 @@
 """ECN 影响雷达｜D3 独立 MCP server（mcp SDK，stdio transport）。
 
 5 个工具的真实逻辑全部写成普通 Python 函数（便于 selftest 直接调用并注入事务连接），
-@mcp.tool(name=...) 只做薄封装；工具名严格按 api_spec.md 与 requirements.md。
+@mcp.tool(name=...) 只做薄封装；工具名严格按 .workbuddy/specs/api_spec.md 与 .workbuddy/specs/requirements.md。
 
 红线在代码级保证：
 - PLM BOM 导出快照只读，工具里没有任何写该快照的路径；
@@ -669,7 +669,7 @@ def _change_log_write(
         },
     )
     new_id = int(conn.execute(text("SELECT LAST_INSERT_ID()")).scalar() or 0)
-    # action=提交会签 用作编制时长基线事件（db_schema.md 第 6 节：首次 pending 时刻）
+    # action=提交会签 用作编制时长基线事件（.workbuddy/specs/db_schema.md 第 6 节：首次 pending 时刻）
     return config.ok(
         {
             "id": new_id,

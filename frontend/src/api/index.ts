@@ -65,6 +65,9 @@ export const api = {
   // ECN 主表
   listEcn: (params: { part_no?: string; status?: string; page: number; page_size: number }) =>
     request<PageData<Ecn>>('/ecn', { params }),
+  // ECN 状态概览（侧栏待办卡，只读）：一次 GROUP BY 返回各状态计数
+  ecnSummary: () =>
+    request<{ counts: Record<string, number>; total: number }>('/ecn/summary'),
   // 新增表单辅助：建议编号 + 零件号/版本候选（只读）
   nextEcnNo: () => request<{ ecn_no: string }>('/ecn/next-no'),
   partCandidates: () => request<{ part_no: string[]; part_version: string[] }>('/ecn/part-candidates'),

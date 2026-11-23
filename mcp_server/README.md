@@ -123,6 +123,6 @@ uv run python mcp_server/server.py     # stdio 启动 MCP server（由 client �
   `backend/seed.py` 的 `DEMO-PART-00x` 演示设定；刻意复现数据卡三类边界样本：
   同零件号两个版本的指导书、文件名对不上但正文含零件号、替代料未标靠映射补列。
 - 依据出处口径与 `backend/app/rules.py` 一致；角色、状态码与
-  `backend/app/constants.py` 一致；`doc_index` 字段与 `db_schema.sql` 一致。
+  `backend/app/constants.py` 一致；`doc_index` 字段与 `.workbuddy/specs/db_schema.sql` 一致。
 - `action=提交会签` 的台账记录用作编制时长基线事件（取该单最早一条的登记时间，
-  对应 `db_schema.md` 第 6 节），本阶段只负责写入，不消费该基线。
+  对应 `.workbuddy/specs/db_schema.md` 第 6 节），本阶段只负责写入，不消费该基线。

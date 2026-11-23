@@ -2,8 +2,8 @@
 -- ECN 影响雷达｜D2 业务表建表脚本（MySQL 8.0.33 / InnoDB / utf8mb4）
 -- 业务表恰好 6 张；仅 DDL，无演示数据（演示数据由 backend/seed.py 负责）
 -- 草案：Plan 子代理只读输出；主调度按 AGENTS.md 规则 9 落盘后执行
--- 口径：db_schema.md + requirements.md 第 9 节（本人 2026-11-12 拍板 12 问）
--- 执行：mysql -u root -p < db_schema.sql
+-- 口径：同目录 db_schema.md + requirements.md 第 9 节（本人 2026-11-12 拍板 12 问）
+-- 执行（项目根目录下）：mysql -u root -p < .workbuddy/specs/db_schema.sql
 -- ============================================================
 
 -- 业务库：ecn_radar（本项目专用）。2026-11-13 已按本人拍板清理同名旧项目残留：
