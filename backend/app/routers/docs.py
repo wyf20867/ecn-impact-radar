@@ -153,7 +153,7 @@ async def search_docs(
     try:
         hits = await mcp_bridge.search_documents(q.strip(), part_no, top_k)
     except Exception as exc:  # noqa: BLE001
-        raise BizError(Code.INTERNAL, f"RAG 工具不可用：{exc}", 503) from exc
+        raise BizError(Code.INTERNAL, mcp_bridge.friendly_mcp_error(exc), 503) from exc
 
     items: list[dict] = []
     for hit in hits:
@@ -497,7 +497,7 @@ async def _retrieve_chat_hits(
                     hits.append(hit)
                     seen.add(cid)
     except Exception as exc:  # noqa: BLE001
-        raise BizError(Code.INTERNAL, f"RAG 工具不可用：{exc}", 503) from exc
+        raise BizError(Code.INTERNAL, mcp_bridge.friendly_mcp_error(exc), 503) from exc
     return hits
 
 
@@ -548,6 +548,9 @@ async def ab_compare(
         before_hits = await mcp_bridge.search_documents(query, part_no, top_k)
         rag_strategies.set_enabled(original)
         after_hits = await mcp_bridge.search_documents(query, part_no, top_k)
+    except Exception as exc:  # noqa: BLE001
+        # 断连 / 超时给出可操作提示，不把失败说成成功、不外泄堆栈
+        raise BizError(Code.INTERNAL, mcp_bridge.friendly_mcp_error(exc), 503) from exc
     finally:
         rag_strategies.set_enabled(original)  # 任何异常都不污染后续请求
 
@@ -727,7 +730,7 @@ async def chat_compare(body: ChatCompareIn, current_user: CurrentUser) -> dict:
     try:
         hits = await mcp_bridge.search_documents(search_query, "", body.top_k)
     except Exception as exc:  # noqa: BLE001
-        raise BizError(Code.INTERNAL, f"RAG 工具不可用：{exc}", 503) from exc
+        raise BizError(Code.INTERNAL, mcp_bridge.friendly_mcp_error(exc), 503) from exc
 
     engineer_citations = _citations_from_hits(hits)[: body.top_k]
     audit_citations = _citations_from_hits(hits)[: body.top_k]

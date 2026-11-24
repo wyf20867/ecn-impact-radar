@@ -79,6 +79,28 @@ async def _call_doc_search(query: str, part_no: str, top_k: int) -> list[dict[st
     return list_of(unwrap(raw), "hits")
 
 
+def friendly_mcp_error(exc: BaseException) -> str:
+    """把 MCP / 网络层异常翻成可操作的中文提示，不向用户抛堆栈。
+
+    分类口径：
+    - 连接断开 / 子进程退出 / 网络不可达 → 明确提示"连接中断，请重试或联系管理员"，
+      对应项目四"工具无法调用、网络断开"的兜底要求；
+    - 超时 → 保留原超时文案并给出重试建议；
+    - 其它 → 仅回显异常类型与简述，不外泄堆栈、不把失败说成成功。
+    """
+    text = str(exc)
+    lowered = text.lower()
+    if any(k in lowered for k in (
+        "connection", "broken pipe", "econnreset", "econnrefused",
+        "unreachable", "disconnect", "eof", "connectionclosed", "transport",
+        "进程已退出", "连接已断开",
+    )):
+        return "RAG 服务连接中断（网络或子进程不可用），请稍后重试；若持续失败请联系管理员。"
+    if "超时" in text or "timeout" in lowered:
+        return f"RAG 检索超时，请缩小检索范围后重试。详情：{text[:120]}"
+    return f"RAG 工具暂时不可用：{type(exc).__name__}: {text[:120]}"
+
+
 async def search_documents(query: str, part_no: str, top_k: int) -> list[dict[str, Any]]:
     """经 MCP 协议检索工艺文档，返回可回链命中（file_name + page 均非空）。
 
